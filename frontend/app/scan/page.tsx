@@ -35,6 +35,8 @@ interface ScanItem {
 
 const MEDIAPIPE_WASM_CDN =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
+
+// Remote URL for loading the MediaPipe pose model (browsers can't access local file system directly)
 const POSE_MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
 
@@ -258,32 +260,36 @@ export default function ScanPage() {
 
       if (!landmarkerRef.current) {
         const vision = await import("@mediapipe/tasks-vision");
-        let model: any;
+
+        console.log("[CV] Starting MediaPipe PoseLandmarker...");
 
         try {
-          // Try loading with createFromModelPath first (standard way)
-          landmarkerRef.current = await vision.PoseLandmarker.createFromModelPath(POSE_MODEL_URL);
+          // Use FilesetResolver to properly load MediaPipe models from URL
+          const { FilesetResolver } = vision;
+          const wasmFileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_CDN);
+
+          // PoseLandmarker expects: createFromModelPath(wasmFileset, modelAssetPath)
+          landmarkerRef.current = await vision.PoseLandmarker.createFromModelPath(
+            wasmFileset,
+            POSE_MODEL_URL
+          );
+          console.log("[CV] MediaPipe model loaded successfully");
         } catch (loadModelErr) {
-          setErrorMsg(`
-            ✨ MediaPipe model is loading in background.
-
-            ${loadModelErr instanceof Error ? `Error: ${loadModelErr.message}` : ''}
-
-            💡 This can happen with Chrome security settings or network restrictions.
-            Make sure you're on http://localhost:3000 (not PWA/app mode).
-            Try switching tabs momentarily, then come back to refresh the model loader.
-          `);
+          console.error("[CV] Model load failed:", loadModelErr);
+          const msg = `Could not load pose tracking model. Check your internet connection. Error: ${loadModelErr instanceof Error ? loadModelErr.message : "Unknown error"}`;
+          setCvError(msg);
         }
 
         if (landmarkerRef.current) {
           setCameraActive(true);
-        } else if (!cameraActive) {
-          // Model loaded successfully
-          setCameraActive(true);
         }
       } else {
+        console.log("[CV] MediaPipe model already loaded from previous session");
         setCameraActive(true);
       }
+
+      // Configure landmarker for video mode — required before detectForVideo()
+      await landmarkerRef.current.setOptions({ runningMode: "VIDEO" });
 
       stateRef.current = createSquatState();
       setSquatState(stateRef.current);
@@ -298,8 +304,17 @@ export default function ScanPage() {
 
         if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
           lastVideoTime = video.currentTime;
+          console.log(`[CV] Processing frame ${video.currentTime.toFixed(1)}s, readyState: ${video.readyState}`);
           const result = landmarker.detectForVideo(video, performance.now());
           const landmarks = result?.landmarks?.[0] || null;
+
+          // Log detection confidence for debugging
+          if (landmarks) {
+            console.log(`[CV] Detected pose with ${landmarks.length} joints. Visibility threshold: ${(Math.min(...Object.values(landmarks).map((l: any) => l.visibility ?? 0)) * 100).toFixed(0)}%`);
+          } else {
+            console.log("[CV] No landmarks detected in frame");
+          }
+
           const nextState = processPoseLandmarks(stateRef.current, landmarks);
           const repJustFinished = nextState.count > stateRef.current.count;
           stateRef.current = nextState;
@@ -321,8 +336,12 @@ export default function ScanPage() {
               ctx.fillStyle = "#0F1115";
               ctx.fillRect(0, 0, canvas.width, canvas.height);
               ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+              // Draw landmarks only if we have valid pose data
               if (landmarks) {
                 const warnJoints = new Set(nextState.cue.highlightJoints);
+
+                console.log(`[CV] Drawing ${Object.values(POSE_IDX).length} joints with video resolution: ${video.videoWidth}x${video.videoHeight}`);
 
                 // Draw skeleton lines
                 for (const [a, b] of SKELETON_EDGES) {
@@ -350,6 +369,8 @@ export default function ScanPage() {
                     ctx.fill();
                   }
                 }
+              } else {
+                console.log("[CV] No landmarks detected in frame");
               }
             }
           }
@@ -358,12 +379,22 @@ export default function ScanPage() {
       };
       rafRef.current = requestAnimationFrame(loop);
     } catch (err) {
+      console.error("[CV] Camera initialization error:", err);
       stopCamera();
       const name = err instanceof Error ? err.name : "";
-      if (name === "NotAllowedError") {
+      const message = err instanceof Error ? err.message : "Unknown error";
+
+      if (name === "NotAllowedError" || message.includes("permission")) {
         setCvError("Camera permission denied. Allow camera access in browser settings and retry.");
+      } else if (message.includes("net::ERR_INCOMPLETE_HTTP_URL") ||
+                  message.includes("HTTPS") ||
+                  message.includes("mixed content")) {
+        setCvError("Mixed content error: Camera only works on HTTPS or localhost. " +
+                    "If you're using a local server, use http://localhost:3000 not another address.");
+      } else if (message.includes("net::ERR_NAME_NOT_RESOLVED") || message.includes("DNS")) {
+        setCvError(`Model load failed - check internet connection. Error: ${message}`);
       } else {
-        setCvError("Could not start pose tracking. Check camera availability and internet access for the initial MediaPipe model load.");
+        setCvError(`Could not start pose tracking. Details: ${message}. Check browser console for details.`);
       }
     } finally {
       setCvLoading(false);
@@ -579,7 +610,7 @@ export default function ScanPage() {
               {!cameraActive ? (
                 <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-[#A7B0BE]">
                   Camera is off. Tap Start Camera below. Video stays on your device.
-                  {navigator.standalone || window.location.protocol === 'file:' ? (
+                  {(navigator as any).standalone || window.location.protocol === 'file:' ? (
                     <div className="mt-2 text-[12px] text-[#FF6B6B]">
                       💡 Tip: If camera doesn't work, use the website URL in browser — don't add to Home Screen / Install as App.
                     </div>

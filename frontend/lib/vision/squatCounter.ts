@@ -113,7 +113,17 @@ export function processPoseLandmarks(
   prev: SquatCounterState,
   landmarks: PoseLandmark[] | null | undefined
 ): SquatCounterState {
-  if (!landmarks || landmarks.length < 29) {
+  if (!landmarks) {
+    return {
+      ...prev,
+      visible: false,
+      warning: "No person detected. Make sure you're facing the camera with good lighting.",
+    };
+  }
+
+  // MediaPipe returns exactly 33 landmarks per detected person (0-32)
+  // We require at least 29 to avoid false negatives from partial detections
+  if (landmarks.length < 29) {
     return {
       ...prev,
       visible: false,
