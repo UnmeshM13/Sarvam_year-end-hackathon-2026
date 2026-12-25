@@ -127,7 +127,7 @@ async function generatePlan(req, res, next) {
     // 4. Optional short Sarvam explanation validated with zod; falls back silently
     try {
       const aiResp = await chatCompletion({
-        maxTokens: 120,
+        maxTokens: 600,
         temperature: 0.3,
         messages: [
           {

@@ -1,8 +1,8 @@
 # Tracker
 
-**Current phase:** All P0 steps complete (Base, 1, 2, 3)! Ready for Step 4 (P1: equipment memory, beginner mode) or Step 7 (validation, deploy, demo).
-**Today:** Completed Step 2 (P0: session save, pause/resume/discard, 12h auto-abandon, `restEndsAt` & position restore, stable `clientEventId` duplicate prevention) and Step 3 (P0: Devanagari Hindi/Hinglish/English intents, ambiguous value warnings, safety-override block, old-vs-new correction confirmation sheet). 18/18 backend tests, 4/4 frontend Vitest tests, and Next.js production build passed.
-**Blockers:** Confirm Bulbul v4 Pro is enabled; confirm which hackathon track; trainer review of progression defaults (`bugs.md` R3).
+**Current phase:** Base, P0 (1–3), and P2 (6: equipment scan & MediaPipe squat counter) complete; P1 (4, 5) and Step 7 remain.
+**Today:** Seeded local MongoDB (38 exercises). Fixed Sarvam endpoints (`gemma4` on `/v2/chat/completions`, `sarvam-prism` on `/v2/systemone`, higher `max_tokens` for reasoning model `sarvam-105b`, clean STT MIME + `mode`). Confirmed `bulbul:v4-pro`, `bulbul:v4-flash`, `saaras:v4`, `sarvam-105b`, `sarvam-105b-conversations`, and `gemma4` all return HTTP 200. Allowed `localhost`/`127.0.0.1` in dev `originCheck.js`. Upgraded `MicButton` to encode 16 kHz mono WAV + detect insecure HTTP context. Built `/scan` with `POST /api/scan` (`gemma4`, no photo storage) and on-device MediaPipe squat counter (`@mediapipe/tasks-vision@0.10.35`). Fixed `BUG-003`, `BUG-004`, resolved `R4`. 18/18 backend tests, 7/7 Vitest tests, and Next.js build (9 routes) passed.
+**Blockers:** Phone testing over LAN needs HTTPS (or `localhost` on PC) for browser Mic/Camera permissions; confirm hackathon track; trainer review of progression defaults (`bugs.md` R3).
 
 ## Decisions
 | Date | Decision | Why |

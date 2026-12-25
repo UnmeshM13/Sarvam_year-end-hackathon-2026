@@ -127,7 +127,7 @@ async function handleExplain(req, res, next) {
 
     try {
       const aiResp = await chatCompletion({
-        maxTokens: 180,
+        maxTokens: 600,
         temperature: 0.3,
         messages: [
           {

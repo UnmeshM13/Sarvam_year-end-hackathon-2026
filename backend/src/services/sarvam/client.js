@@ -2,6 +2,11 @@ const { getConfig } = require("../../config/env");
 
 const DEFAULT_TIMEOUT_MS = 10000;
 
+function cleanMimeType(mimeType, fallback) {
+  if (!mimeType || typeof mimeType !== "string") return fallback;
+  return mimeType.split(";")[0].trim().toLowerCase() || fallback;
+}
+
 async function sarvamFetch(endpointPath, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const { sarvam } = getConfig();
   const controller = new AbortController();
@@ -27,13 +32,19 @@ async function sarvamFetch(endpointPath, options = {}, timeoutMs = DEFAULT_TIMEO
   }
 }
 
-async function transcribeAudio({ buffer, filename, mimeType, languageCode }) {
+async function transcribeAudio({ buffer, filename, mimeType, languageCode, mode = "transcribe" }) {
   const { sarvam } = getConfig();
+  const cleanType = cleanMimeType(mimeType, "audio/wav");
+  const safeName = filename || (cleanType.includes("wav") ? "audio.wav" : "audio.webm");
+
   const form = new FormData();
-  const blob = new Blob([buffer], { type: mimeType || "audio/webm" });
-  form.append("file", blob, filename || "audio.webm");
+  const blob = new Blob([buffer], { type: cleanType });
+  form.append("file", blob, safeName);
   form.append("model", sarvam.sttModel);
-  if (languageCode) {
+  if (mode) {
+    form.append("mode", mode);
+  }
+  if (languageCode && languageCode !== "unknown") {
     form.append("language_code", languageCode);
   }
 
@@ -43,9 +54,16 @@ async function transcribeAudio({ buffer, filename, mimeType, languageCode }) {
   }, 15000);
 }
 
-async function chatCompletion({ messages, useIntentModel = false, temperature = 0.2, maxTokens = 512 }) {
+async function chatCompletion({
+  messages,
+  useIntentModel = false,
+  temperature = 0.2,
+  maxTokens,
+}) {
   const { sarvam } = getConfig();
   const model = useIntentModel ? sarvam.intentModel : sarvam.chatModel;
+  // sarvam-105b uses reasoning tokens, so allocate enough room for final content.
+  const tokens = maxTokens ?? (useIntentModel ? 200 : 700);
   return sarvamFetch("/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -53,30 +71,54 @@ async function chatCompletion({ messages, useIntentModel = false, temperature = 
       model,
       messages,
       temperature,
-      max_tokens: maxTokens,
+      max_tokens: tokens,
     }),
-  }, 12000);
+  }, 15000);
 }
 
 async function decisionCheck({ text }) {
   const { sarvam } = getConfig();
-  return sarvamFetch("/v1/chat/completions", {
+  return sarvamFetch("/v2/systemone", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: sarvam.decisionModel,
-      temperature: 0,
-      max_tokens: 150,
+      input: String(text || "").slice(0, 500),
+      instructions:
+        'Classify workout safety risk. Reply JSON: {"severity":"none"|"modify"|"stop","reason":"short reason"}. Use "stop" for chest pain, sharp/stabbing pain, joint instability, dizziness, fainting, breathing trouble.',
+    }),
+  }, 6000);
+}
+
+async function analyzeEquipmentImage({ buffer, mimeType }) {
+  const { sarvam } = getConfig();
+  const cleanType = cleanMimeType(mimeType, "image/jpeg");
+  const base64 = buffer.toString("base64");
+  const dataUri = `data:${cleanType};base64,${base64}`;
+
+  return sarvamFetch("/v2/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: sarvam.visionModel,
+      temperature: 0.1,
+      max_tokens: 350,
       messages: [
         {
           role: "system",
           content:
-            'Classify workout safety risk. Reply ONLY JSON: {"severity":"none"|"modify"|"stop","reason":"short reason"}. Use "stop" for chest pain, sharp/stabbing pain, joint instability, dizziness, fainting, breathing trouble.',
+            'Identify gym equipment visible in the photo. Allowed IDs: "dumbbells", "barbell", "bench", "cable", "machine", "pullup_bar", "kettlebell", "bodyweight". Reply ONLY JSON: {"items":[{"equipment":"allowed_id_or_other","label":"short name","confidence":0.0_to_1.0,"supported":true_or_false}],"note":"short note"}. If blurry or not gym equipment, return empty items or supported:false with low confidence.',
         },
-        { role: "user", content: String(text || "").slice(0, 500) },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "What gym equipment is in this photo?" },
+            { type: "image_url", image_url: { url: dataUri } },
+          ],
+        },
       ],
     }),
-  }, 6000);
+  }, 20000);
 }
 
 async function synthesizeSpeech({ text, languageCode = "en-IN", useClipModel = false }) {
@@ -100,5 +142,7 @@ module.exports = {
   transcribeAudio,
   chatCompletion,
   decisionCheck,
+  analyzeEquipmentImage,
   synthesizeSpeech,
+  cleanMimeType,
 };

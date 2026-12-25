@@ -10,6 +10,67 @@ interface MicButtonProps {
   onFallbackMessage?: (msg: string) => void;
 }
 
+function encodeWavMono16k(audioBuffer: AudioBuffer): Blob {
+  const targetRate = 16000;
+  const input = audioBuffer.getChannelData(0);
+  const ratio = audioBuffer.sampleRate / targetRate;
+  const outLength = Math.max(1, Math.round(input.length / ratio));
+  const buffer = new ArrayBuffer(44 + outLength * 2);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) {
+      view.setUint8(offset + i, str.charCodeAt(i));
+    }
+  };
+
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + outLength * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // mono
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, outLength * 2, true);
+
+  let offset = 44;
+  for (let i = 0; i < outLength; i++) {
+    const srcIdx = Math.min(input.length - 1, Math.floor(i * ratio));
+    const sample = Math.max(-1, Math.min(1, input[srcIdx]));
+    view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    offset += 2;
+  }
+
+  return new Blob([buffer], { type: "audio/wav" });
+}
+
+async function normalizeToUploadAudio(blob: Blob): Promise<{ file: Blob; filename: string }> {
+  try {
+    const arrayBuf = await blob.arrayBuffer();
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      try {
+        const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+        return { file: encodeWavMono16k(decoded), filename: "voice.wav" };
+      } finally {
+        await ctx.close().catch(() => {});
+      }
+    }
+  } catch {
+    // Fall back to cleaned raw blob if decodeAudioData is unsupported
+  }
+
+  const baseType = (blob.type || "audio/webm").split(";")[0].trim() || "audio/webm";
+  const ext = baseType.includes("mp4") ? "mp4" : baseType.includes("ogg") ? "ogg" : "webm";
+  return { file: new Blob([blob], { type: baseType }), filename: `voice.${ext}` };
+}
+
 export function MicButton({
   label = "Speak",
   disabled = false,
@@ -20,19 +81,32 @@ export function MicButton({
   const [busy, setBusy] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const startedAtRef = useRef<number>(0);
 
   async function startRecording() {
     if (disabled || busy) return;
-    if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      onFallbackMessage?.("Microphone not supported here. Please type instead.");
+    if (typeof window === "undefined") return;
+
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      onFallbackMessage?.(
+        `Microphone requires HTTPS or localhost. On this page (${window.location.origin}), browsers block mic access. Open http://localhost:3000 or type your command below.`
+      );
       return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const preferredTypes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      const supportedType = preferredTypes.find(
+        (t) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(t)
+      );
+      const recorder = supportedType
+        ? new MediaRecorder(stream, { mimeType: supportedType })
+        : new MediaRecorder(stream);
+
       chunksRef.current = [];
       recorderRef.current = recorder;
+      startedAtRef.current = Date.now();
 
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -40,23 +114,35 @@ export function MicButton({
 
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        const elapsedMs = Date.now() - startedAtRef.current;
+        const rawBlob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || supportedType || "audio/webm",
+        });
+
+        if (rawBlob.size === 0 || elapsedMs < 250) {
+          onFallbackMessage?.("Recording was too short. Hold/speak for at least 1 second and try again.");
+          return;
+        }
+
         setBusy(true);
         try {
+          const { file, filename } = await normalizeToUploadAudio(rawBlob);
           const form = new FormData();
-          form.append("audio", blob, "voice.webm");
+          form.append("audio", file, filename);
           const res = await fetch("/api/stt", {
             method: "POST",
             body: form,
             credentials: "include",
           });
           const data = await res.json().catch(() => null);
-          if (!res.ok || !data?.transcript) {
+          if (!res.ok) {
             onFallbackMessage?.(
               data?.error || "Could not transcribe voice right now. Please type instead."
             );
+          } else if (!data?.transcript || !String(data.transcript).trim()) {
+            onFallbackMessage?.("No speech detected. Speak clearly closer to the mic or type below.");
           } else {
-            onTranscript(data.transcript);
+            onTranscript(String(data.transcript).trim());
           }
         } catch {
           onFallbackMessage?.("Voice service unreachable. Please type instead.");
@@ -67,8 +153,13 @@ export function MicButton({
 
       recorder.start();
       setRecording(true);
-    } catch {
-      onFallbackMessage?.("Microphone permission denied. You can type your message below.");
+    } catch (err) {
+      const name = err instanceof Error ? err.name : "";
+      if (name === "NotFoundError") {
+        onFallbackMessage?.("No microphone detected. Please type your command below.");
+      } else {
+        onFallbackMessage?.("Microphone permission denied. Allow mic access or type your message below.");
+      }
     }
   }
 

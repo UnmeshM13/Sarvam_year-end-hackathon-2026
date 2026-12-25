@@ -9,6 +9,7 @@ const planController = require("../controllers/planController");
 const workoutController = require("../controllers/workoutController");
 const voiceController = require("../controllers/voiceController");
 const progressionController = require("../controllers/progressionController");
+const scanController = require("../controllers/scanController");
 
 const router = express.Router();
 
@@ -16,6 +17,14 @@ const audioUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024, // 5 MB limit; audio is never stored
+    files: 1,
+  },
+});
+
+const imageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB limit; photos are never stored
     files: 1,
   },
 });
@@ -55,7 +64,15 @@ router.post(
   voiceController.handleStt
 );
 router.post("/intent", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleIntent);
-router.post("/tts", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleTts);
+router.post("/tts", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleTts); //text to speech remove from comment
+router.post(
+  "/scan",
+  requireAuth,
+  requireRole("user", "admin"),
+  aiLimiter,
+  imageUpload.single("image"),
+  scanController.handleScan
+);
 
 // Workouts & set logs (own data only)
 router.get("/workouts/active", requireAuth, requireRole("user", "admin"), workoutController.getActiveWorkout);
