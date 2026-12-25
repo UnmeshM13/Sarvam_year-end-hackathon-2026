@@ -10,7 +10,7 @@ import { SafetyStopOverlay } from "@/components/SafetyStopOverlay";
 import { BottomNav } from "@/components/BottomNav";
 import { apiFetch, ApiError, type UserData, type WorkoutPlan, type WorkoutRecord } from "@/lib/api";
 import { checkSafety, type SafetyResult } from "@/lib/safety/rules";
-import { saveLocalActiveWorkout } from "@/lib/offline/storage";
+import { saveLocalActiveWorkout, loadLocalActiveWorkout } from "@/lib/offline/storage";
 
 const TIME_OPTIONS = [10, 20, 30, 45, 60];
 
@@ -22,6 +22,7 @@ export default function TodayPage() {
   const [painNote, setPainNote] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [safetyStop, setSafetyStop] = useState<SafetyResult | null>(null);
+  const [resumable, setResumable] = useState<WorkoutRecord | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -31,6 +32,27 @@ export default function TodayPage() {
         if (!active) return;
         setUser(res.user);
         setAuthChecked(true);
+        return apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
+          .then((wRes) => {
+            if (!active) return;
+            if (wRes.workout) {
+              setResumable(wRes.workout);
+              saveLocalActiveWorkout(wRes.workout);
+            } else {
+              setResumable(null);
+              saveLocalActiveWorkout(null);
+            }
+          })
+          .catch(() => {
+            if (!active) return;
+            const local = loadLocalActiveWorkout();
+            if (local && (local.status === "active" || local.status === "paused")) {
+              const lastTouched = new Date(local.updatedAt || local.createdAt).getTime();
+              if (Date.now() - lastTouched < 12 * 60 * 60 * 1000) {
+                setResumable(local);
+              }
+            }
+          });
       })
       .catch((err) => {
         if (!active) return;
@@ -44,6 +66,38 @@ export default function TodayPage() {
       active = false;
     };
   }, [router]);
+
+  async function handleResume() {
+    if (!resumable) return;
+    if (resumable.status === "paused") {
+      try {
+        const res = await apiFetch<{ workout: WorkoutRecord }>(`/api/workouts/${resumable._id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: "active" }),
+        });
+        saveLocalActiveWorkout({ ...resumable, ...res.workout, sets: resumable.sets });
+      } catch {
+        saveLocalActiveWorkout({ ...resumable, status: "active" });
+      }
+    } else {
+      saveLocalActiveWorkout(resumable);
+    }
+    router.push("/workout");
+  }
+
+  async function handleDiscard() {
+    if (!resumable) return;
+    try {
+      await apiFetch(`/api/workouts/${resumable._id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "abandoned" }),
+      });
+    } catch {
+      // Clear local reference even if offline
+    }
+    saveLocalActiveWorkout(null);
+    setResumable(null);
+  }
 
   function handlePainTextChange(val: string) {
     setPainNote(val);
@@ -131,6 +185,30 @@ export default function TodayPage() {
       </header>
 
       {notice ? <Alert variant="warning">{notice}</Alert> : null}
+
+      {resumable ? (
+        <Card className="border-[#B8F34A] space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[12px] font-bold uppercase text-[#B8F34A]">
+                Unfinished session ({resumable.status})
+              </p>
+              <h2 className="text-[18px] font-bold">
+                {resumable.plan?.title || `${resumable.minutesAvailable}-min Workout`}
+              </h2>
+              <p className="text-[13px] text-[#A7B0BE]">
+                {resumable.sets?.length || 0} sets saved · {resumable.plan?.exercises?.length || 0} exercises
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={handleDiscard}>
+              Discard
+            </Button>
+            <Button onClick={handleResume}>Resume</Button>
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="space-y-3">
         <p className="text-[16px] font-semibold">How much time do you have?</p>

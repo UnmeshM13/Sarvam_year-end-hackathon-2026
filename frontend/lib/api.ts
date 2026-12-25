@@ -112,12 +112,17 @@ export interface WorkoutRecord {
   plan: WorkoutPlan | null;
   status: "planned" | "active" | "paused" | "abandoned" | "done" | "stopped";
   currentExerciseId?: string | null;
+  exerciseState?: {
+    selectedIdx?: number;
+    effortPromptedIds?: string[];
+  };
   restEndsAt?: string | null;
   completedAt?: string | null;
   stoppedReason?: string | null;
   equipmentUnavailable?: { equipment: string; expiresAt: string }[];
   sets?: SetLogItem[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export class ApiError extends Error {

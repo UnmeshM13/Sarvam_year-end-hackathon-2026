@@ -30,6 +30,39 @@ interface PendingSet {
   rpe?: number;
   ambiguous?: boolean;
   sourceLabel?: string;
+  clientEventId: string;
+}
+
+interface PendingCorrection {
+  setId?: string;
+  clientEventId: string;
+  exerciseId: string;
+  setNo: number;
+  oldWeightKg: number;
+  oldReps: number;
+  newWeightKg: number;
+  newReps: number;
+  ambiguous?: boolean;
+  sourceLabel?: string;
+}
+
+function makeClientEventId(): string {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `evt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function dedupeSetsByEventId(list: SetLogItem[]): SetLogItem[] {
+  const seen = new Set<string>();
+  const out: SetLogItem[] = [];
+  for (const item of list) {
+    const key = item.clientEventId || item._id || `${item.exerciseId}-${item.setNo}-${out.length}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }
 
 interface SwapOption {
@@ -55,31 +88,54 @@ export default function WorkoutPage() {
   const [effortPromptedIds, setEffortPromptedIds] = useState<string[]>([]);
   const [voiceText, setVoiceText] = useState("");
   const [pendingSet, setPendingSet] = useState<PendingSet | null>(null);
+  const [pendingCorrection, setPendingCorrection] = useState<PendingCorrection | null>(null);
+  const [savingSet, setSavingSet] = useState(false);
   const [swaps, setSwaps] = useState<SwapOption[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [safetyStop, setSafetyStop] = useState<SafetyResult | null>(null);
   const [restEndsAt, setRestEndsAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  function restorePosition(w: WorkoutRecord) {
+    const list = w.plan?.exercises || [];
+    if (w.currentExerciseId) {
+      const idx = list.findIndex((e) => e.exerciseId === w.currentExerciseId);
+      if (idx >= 0) {
+        setSelectedIdx(idx);
+      }
+    } else if (
+      typeof w.exerciseState?.selectedIdx === "number" &&
+      w.exerciseState.selectedIdx >= 0 &&
+      w.exerciseState.selectedIdx < list.length
+    ) {
+      setSelectedIdx(w.exerciseState.selectedIdx);
+    }
+    if (Array.isArray(w.exerciseState?.effortPromptedIds)) {
+      setEffortPromptedIds(w.exerciseState.effortPromptedIds);
+    }
+  }
+
   useEffect(() => {
     const local = loadLocalActiveWorkout();
     if (local) {
       setWorkout(local);
-      setSets(local.sets || []);
+      setSets(dedupeSetsByEventId(local.sets || []));
       setRestEndsAt(local.restEndsAt || null);
+      restorePosition(local);
       setLoading(false);
     }
 
-    apiFetch<{ workouts: WorkoutRecord[] }>("/api/workouts")
+    apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
       .then((res) => {
-        const active = res.workouts.find(
-          (w) => w.status === "active" || w.status === "paused"
-        );
-        if (active) {
+        if (res.workout) {
+          const active = res.workout;
           setWorkout(active);
-          setSets(active.sets || []);
+          setSets(dedupeSetsByEventId(active.sets || []));
           setRestEndsAt(active.restEndsAt || null);
+          restorePosition(active);
           saveLocalActiveWorkout(active);
+        } else if (!local) {
+          setWorkout(null);
         }
         setLoading(false);
       })
@@ -91,6 +147,70 @@ export default function WorkoutPage() {
         setLoading(false);
       });
   }, [router]);
+
+  async function persistPosition(nextIdx: number, nextPrompted?: string[]) {
+    if (!workout) return;
+    const exId = workout.plan?.exercises?.[nextIdx]?.exerciseId || null;
+    const nextState = {
+      ...(workout.exerciseState || {}),
+      selectedIdx: nextIdx,
+      effortPromptedIds: nextPrompted ?? effortPromptedIds,
+    };
+    const updated: WorkoutRecord = {
+      ...workout,
+      currentExerciseId: exId,
+      exerciseState: nextState,
+      sets,
+      restEndsAt,
+    };
+    setWorkout(updated);
+    saveLocalActiveWorkout(updated);
+    try {
+      await apiFetch(`/api/workouts/${workout._id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          currentExerciseId: exId,
+          exerciseState: nextState,
+        }),
+      });
+    } catch {
+      // Saved locally so refresh still restores position
+    }
+  }
+
+  async function handlePauseWorkout() {
+    if (!workout) return;
+    try {
+      await apiFetch(`/api/workouts/${workout._id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: "paused",
+          currentExerciseId: currentExercise?.exerciseId || null,
+          exerciseState: {
+            ...(workout.exerciseState || {}),
+            selectedIdx,
+            effortPromptedIds,
+          },
+          restEndsAt,
+        }),
+      });
+    } catch {
+      // Keep local snapshot
+    }
+    saveLocalActiveWorkout({
+      ...workout,
+      status: "paused",
+      currentExerciseId: currentExercise?.exerciseId || null,
+      exerciseState: {
+        ...(workout.exerciseState || {}),
+        selectedIdx,
+        effortPromptedIds,
+      },
+      restEndsAt,
+      sets,
+    });
+    router.push("/");
+  }
 
   const exercises: PlanExercise[] = workout?.plan?.exercises || [];
   const currentExercise = exercises[selectedIdx] || null;
@@ -181,6 +301,7 @@ export default function WorkoutPage() {
       rir,
       rpe,
       sourceLabel: "Manual entry",
+      clientEventId: makeClientEventId(),
     });
   }
 
@@ -201,8 +322,10 @@ export default function WorkoutPage() {
         weightKg?: number | null;
         reps?: number | null;
         rir?: number;
+        rpe?: number;
         equipment?: string | null;
         ambiguous?: boolean;
+        message?: string;
         safety?: SafetyResult;
       }>("/api/intent", {
         method: "POST",
@@ -214,15 +337,46 @@ export default function WorkoutPage() {
         return;
       }
 
+      if (intent.intent === "blocked_override") {
+        setNotice(intent.message || "Safety stops cannot be lifted by voice command.");
+        return;
+      }
+
+      if (intent.intent === "correct_last_set") {
+        const lastSet = sets[sets.length - 1];
+        if (!lastSet) {
+          setNotice("No saved set to correct yet. Log a set first.");
+          return;
+        }
+        setPendingSet(null);
+        setPendingCorrection({
+          setId: lastSet._id,
+          clientEventId: lastSet.clientEventId,
+          exerciseId: lastSet.exerciseId,
+          setNo: lastSet.setNo,
+          oldWeightKg: lastSet.weightKg,
+          oldReps: lastSet.reps,
+          newWeightKg:
+            typeof intent.weightKg === "number" ? intent.weightKg : lastSet.weightKg,
+          newReps: typeof intent.reps === "number" ? intent.reps : lastSet.reps,
+          ambiguous: intent.ambiguous,
+          sourceLabel: `"${text}"`,
+        });
+        return;
+      }
+
       if (intent.intent === "log_set" && currentExercise) {
+        setPendingCorrection(null);
         setPendingSet({
           exerciseId: currentExercise.exerciseId,
           exerciseName: currentExercise.name,
           weightKg: intent.weightKg ?? 0,
           reps: intent.reps ?? 10,
           rir: intent.rir,
+          rpe: intent.rpe,
           ambiguous: intent.ambiguous,
           sourceLabel: `"${text}"`,
+          clientEventId: makeClientEventId(),
         });
         return;
       }
@@ -249,14 +403,12 @@ export default function WorkoutPage() {
   }
 
   async function confirmAndSaveSet() {
-    if (!pendingSet || !workout) return;
+    if (!pendingSet || !workout || savingSet) return;
+    setSavingSet(true);
     const setNo =
       sets.filter((s) => s.exerciseId === pendingSet.exerciseId).length + 1;
-    const clientEventId =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+    // Stable clientEventId ensures retries / double-taps never create duplicates
     const payload = {
       exerciseId: pendingSet.exerciseId,
       setNo,
@@ -264,7 +416,7 @@ export default function WorkoutPage() {
       reps: pendingSet.reps,
       rir: pendingSet.rir,
       rpe: pendingSet.rpe,
-      clientEventId,
+      clientEventId: pendingSet.clientEventId,
     };
 
     try {
@@ -272,12 +424,17 @@ export default function WorkoutPage() {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      const updated = [...sets, res.set];
+      const updated = dedupeSetsByEventId([...sets, res.set]);
       setSets(updated);
-      saveLocalActiveWorkout({ ...workout, sets: updated });
-      if (!effortPromptedIds.includes(pendingSet.exerciseId)) {
-        setEffortPromptedIds((prev) => [...prev, pendingSet.exerciseId]);
-      }
+      const nextPrompted = effortPromptedIds.includes(pendingSet.exerciseId)
+        ? effortPromptedIds
+        : [...effortPromptedIds, pendingSet.exerciseId];
+      setEffortPromptedIds(nextPrompted);
+      saveLocalActiveWorkout({
+        ...workout,
+        sets: updated,
+        exerciseState: { ...(workout.exerciseState || {}), selectedIdx, effortPromptedIds: nextPrompted },
+      });
       setPendingSet(null);
       setVoiceText("");
       setRirInput("");
@@ -286,7 +443,45 @@ export default function WorkoutPage() {
         handleStartRest(currentExercise.restSeconds);
       }
     } catch {
-      setNotice("Could not save set to server. Check connection and retry.");
+      setNotice("Could not save set to server. Tap Confirm & Save again to retry safely (no duplicate).");
+    } finally {
+      setSavingSet(false);
+    }
+  }
+
+  async function confirmAndApplyCorrection() {
+    if (!pendingCorrection || !workout || savingSet) return;
+    if (!pendingCorrection.setId) {
+      setNotice("Cannot update this set until it has a server ID.");
+      setPendingCorrection(null);
+      return;
+    }
+    setSavingSet(true);
+    try {
+      const res = await apiFetch<{ set: SetLogItem }>(
+        `/api/workouts/${workout._id}/sets/${pendingCorrection.setId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            weightKg: pendingCorrection.newWeightKg,
+            reps: pendingCorrection.newReps,
+          }),
+        }
+      );
+      const updated = sets.map((s) =>
+        s._id === pendingCorrection.setId || s.clientEventId === pendingCorrection.clientEventId
+          ? { ...s, ...res.set }
+          : s
+      );
+      setSets(updated);
+      saveLocalActiveWorkout({ ...workout, sets: updated });
+      setPendingCorrection(null);
+      setVoiceText("");
+      setNotice(`Updated Set ${pendingCorrection.setNo}.`);
+    } catch {
+      setNotice("Could not update set. Please retry.");
+    } finally {
+      setSavingSet(false);
     }
   }
 
@@ -397,24 +592,29 @@ export default function WorkoutPage() {
           </p>
           <h1 className="text-[20px] font-bold">{workout.plan.title}</h1>
         </div>
-        <Button
-          variant="danger"
-          className="text-[14px] px-3"
-          onClick={() =>
-            triggerSafetyStop({
-              severity: "stop",
-              reason: "Manual safety stop",
-              matchedRule: "manual",
-              affectedAreas: [],
-              hideCalories: false,
-              seekMedicalHelp: true,
-              message:
-                "Please stop exercising right away and seek medical help if you feel chest pain, sharp pain, joint instability, or dizziness.",
-            })
-          }
-        >
-          Pain / Stop
-        </Button>
+        <div className="flex gap-1.5">
+          <Button variant="secondary" className="text-[13px] px-3" onClick={handlePauseWorkout}>
+            Pause
+          </Button>
+          <Button
+            variant="danger"
+            className="text-[13px] px-3"
+            onClick={() =>
+              triggerSafetyStop({
+                severity: "stop",
+                reason: "Manual safety stop",
+                matchedRule: "manual",
+                affectedAreas: [],
+                hideCalories: false,
+                seekMedicalHelp: true,
+                message:
+                  "Please stop exercising right away and seek medical help if you feel chest pain, sharp pain, joint instability, or dizziness.",
+              })
+            }
+          >
+            Stop
+          </Button>
+        </div>
       </header>
 
       {workout.plan.comebackMessage ? (
@@ -454,6 +654,7 @@ export default function WorkoutPage() {
             onClick={() => {
               setSelectedIdx(i);
               setSwaps(null);
+              persistPosition(i);
             }}
             className={`min-h-[48px] shrink-0 rounded-[12px] border px-3 text-[14px] font-medium ${
               i === selectedIdx
@@ -569,7 +770,11 @@ export default function WorkoutPage() {
                   type="button"
                   onClick={() => {
                     if (currentExercise) {
-                      setEffortPromptedIds((prev) => [...prev, currentExercise.exerciseId]);
+                      const nextPrompted = effortPromptedIds.includes(currentExercise.exerciseId)
+                        ? effortPromptedIds
+                        : [...effortPromptedIds, currentExercise.exerciseId];
+                      setEffortPromptedIds(nextPrompted);
+                      persistPosition(selectedIdx, nextPrompted);
                     }
                     setRirInput("");
                     setRpeInput("");
@@ -683,10 +888,77 @@ export default function WorkoutPage() {
             </label>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => setPendingSet(null)}>
+            <Button variant="secondary" disabled={savingSet} onClick={() => setPendingSet(null)}>
               Cancel
             </Button>
-            <Button onClick={confirmAndSaveSet}>Confirm & Save</Button>
+            <Button disabled={savingSet} onClick={confirmAndSaveSet}>
+              {savingSet ? "Saving..." : "Confirm & Save"}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      {pendingCorrection ? (
+        <Card className="border-[#B8F34A] space-y-3">
+          <p className="text-[16px] font-bold">Confirm correction (Set {pendingCorrection.setNo})</p>
+          {pendingCorrection.ambiguous ? (
+            <Alert variant="warning">
+              Double-check this value before updating.
+            </Alert>
+          ) : null}
+          <p className="text-[13px] text-[#A7B0BE]">
+            {pendingCorrection.exerciseId} · {pendingCorrection.sourceLabel}
+          </p>
+          <div className="rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 text-[14px] flex items-center justify-between">
+            <span className="text-[#A7B0BE]">Old value</span>
+            <span className="font-semibold line-through text-[#FF6B6B]">
+              {pendingCorrection.oldWeightKg} kg × {pendingCorrection.oldReps} reps
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[12px] text-[#A7B0BE]">New weight (kg)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value={pendingCorrection.newWeightKg}
+                onChange={(e) =>
+                  setPendingCorrection({
+                    ...pendingCorrection,
+                    newWeightKg: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[12px] text-[#A7B0BE]">New reps</span>
+              <input
+                type="number"
+                min="1"
+                value={pendingCorrection.newReps}
+                onChange={(e) =>
+                  setPendingCorrection({
+                    ...pendingCorrection,
+                    newReps: Math.max(1, Number(e.target.value) || 1),
+                  })
+                }
+                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="secondary"
+              disabled={savingSet}
+              onClick={() => setPendingCorrection(null)}
+            >
+              Cancel
+            </Button>
+            <Button disabled={savingSet} onClick={confirmAndApplyCorrection}>
+              {savingSet ? "Updating..." : "Update set"}
+            </Button>
           </div>
         </Card>
       ) : null}

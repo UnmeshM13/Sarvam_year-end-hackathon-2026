@@ -32,6 +32,57 @@ const logSetSchema = z.object({
   note: z.string().max(400).optional(),
 });
 
+const STALE_SESSION_MS = 12 * 60 * 60 * 1000;
+
+async function getActiveWorkout(req, res, next) {
+  try {
+    const candidates = await Workout.find({
+      userId: req.user.id,
+      status: { $in: ["active", "paused"] },
+    })
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .limit(10);
+
+    const now = Date.now();
+    let activeWorkout = null;
+    let abandonedCount = 0;
+
+    for (const w of candidates) {
+      const lastTouched = new Date(w.updatedAt || w.createdAt || now).getTime();
+      if (now - lastTouched >= STALE_SESSION_MS) {
+        w.status = "abandoned";
+        w.restEndsAt = null;
+        await w.save();
+        abandonedCount += 1;
+      } else if (!activeWorkout) {
+        activeWorkout = w;
+      }
+    }
+
+    if (!activeWorkout) {
+      return res.status(200).json({ workout: null, abandonedCount });
+    }
+
+    const sets = await SetLog.find({
+      userId: req.user.id,
+      workoutId: activeWorkout._id,
+    })
+      .sort({ createdAt: 1 })
+      .lean();
+
+    const obj = typeof activeWorkout.toObject === "function"
+      ? activeWorkout.toObject()
+      : activeWorkout;
+
+    return res.status(200).json({
+      workout: { ...obj, sets },
+      abandonedCount,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function listWorkouts(req, res, next) {
   try {
     const workouts = await Workout.find({ userId: req.user.id })
@@ -295,6 +346,7 @@ async function updateSetLog(req, res, next) {
 }
 
 module.exports = {
+  getActiveWorkout,
   listWorkouts,
   getWorkoutById,
   createWorkout,

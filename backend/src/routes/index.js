@@ -58,6 +58,7 @@ router.post("/intent", requireAuth, requireRole("user", "admin"), aiLimiter, voi
 router.post("/tts", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleTts);
 
 // Workouts & set logs (own data only)
+router.get("/workouts/active", requireAuth, requireRole("user", "admin"), workoutController.getActiveWorkout);
 router.get("/workouts", requireAuth, requireRole("user", "admin"), workoutController.listWorkouts);
 router.post("/workouts", requireAuth, requireRole("user", "admin"), workoutController.createWorkout);
 router.get("/workouts/:id", requireAuth, requireRole("user", "admin"), workoutController.getWorkoutById);

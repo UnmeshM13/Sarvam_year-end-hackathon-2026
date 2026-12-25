@@ -4,8 +4,8 @@
 - [x] 0.5. Update documents
 - [x] Base: setup, .env config, bcrypt and JWT auth, roles, ownership checks, planner, set logging, voice input, timer, swaps, safety stop on phone and server
 - [x] 1. P0: progression, RPE/RIR storage, history, comeback mode
-- [ ] 2. P0: session save, resume, duplicate prevention
-- [ ] 3. P0: voice intents and correction
+- [x] 2. P0: session save, resume, duplicate prevention
+- [x] 3. P0: voice intents and correction
 - [ ] 4. P1: equipment memory, beginner mode
 - [ ] 5. P1: offline cache and sync
 - [ ] 6. P2: equipment scan, squat counter
