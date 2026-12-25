@@ -1,0 +1,194 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card } from "@/components/Card";
+import { Button } from "@/components/Button";
+import { Alert } from "@/components/Alert";
+import { MicButton } from "@/components/MicButton";
+import { SafetyStopOverlay } from "@/components/SafetyStopOverlay";
+import { BottomNav } from "@/components/BottomNav";
+import { apiFetch, ApiError, type UserData, type WorkoutPlan, type WorkoutRecord } from "@/lib/api";
+import { checkSafety, type SafetyResult } from "@/lib/safety/rules";
+import { saveLocalActiveWorkout } from "@/lib/offline/storage";
+
+const TIME_OPTIONS = [10, 20, 30, 45, 60];
+
+export default function TodayPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<UserData | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [minutes, setMinutes] = useState(20);
+  const [painNote, setPainNote] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [safetyStop, setSafetyStop] = useState<SafetyResult | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch<{ user: UserData }>("/api/me")
+      .then((res) => {
+        if (!active) return;
+        setUser(res.user);
+        setAuthChecked(true);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        setAuthChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  function handlePainTextChange(val: string) {
+    setPainNote(val);
+    const local = checkSafety(val);
+    if (local.severity === "stop") {
+      setSafetyStop(local);
+    }
+  }
+
+  async function handleMakePlan() {
+    setNotice(null);
+
+    // Offline safety check ALWAYS runs first before any network request.
+    const localSafety = checkSafety(painNote);
+    if (localSafety.severity === "stop") {
+      setSafetyStop(localSafety);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        safety: SafetyResult;
+        plan: WorkoutPlan | null;
+        workout: WorkoutRecord | null;
+      }>("/api/plan", {
+        method: "POST",
+        body: JSON.stringify({
+          minutesAvailable: minutes,
+          painNote,
+          save: true,
+        }),
+      });
+
+      if (res.safety?.severity === "stop") {
+        setSafetyStop(res.safety);
+        return;
+      }
+
+      if (res.workout) {
+        saveLocalActiveWorkout(res.workout);
+        router.push("/workout");
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.push("/login");
+        return;
+      }
+      setNotice("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (!authChecked) {
+    return (
+      <main className="pt-12 text-center text-[#A7B0BE] text-[16px]">
+        Loading Gym Buddy...
+      </main>
+    );
+  }
+
+  if (safetyStop) {
+    return (
+      <SafetyStopOverlay
+        reason={safetyStop.reason}
+        message={safetyStop.message}
+        onEndSession={() => {
+          setSafetyStop(null);
+          setPainNote("");
+          saveLocalActiveWorkout(null);
+        }}
+      />
+    );
+  }
+
+  return (
+    <main className="space-y-5">
+      <header className="space-y-1 pt-2">
+        <p className="text-[14px] font-semibold text-[#B8F34A]">GYM BUDDY</p>
+        <h1 className="text-[28px] font-bold leading-tight">Aaj Kya Karna Hai?</h1>
+        <p className="text-[14px] text-[#A7B0BE]">
+          {user ? `Hi ${user.email.split("@")[0]} — let’s fit a safe session into your time.` : "Make your first plan"}
+        </p>
+      </header>
+
+      {notice ? <Alert variant="warning">{notice}</Alert> : null}
+
+      <Card className="space-y-3">
+        <p className="text-[16px] font-semibold">How much time do you have?</p>
+        <div className="grid grid-cols-5 gap-2">
+          {TIME_OPTIONS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setMinutes(t)}
+              className={`min-h-[48px] rounded-[12px] border text-[14px] font-semibold transition ${
+                minutes === t
+                  ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
+                  : "border-[#2C323D] bg-[#0F1115] text-[#F5F7FA]"
+              }`}
+            >
+              {t}m
+            </button>
+          ))}
+        </div>
+        <p className="text-[14px] text-[#A7B0BE]">
+          Warm-up, working sets, and rest will all fit inside {minutes} minutes.
+        </p>
+      </Card>
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[16px] font-semibold">Any pain or discomfort today?</p>
+          <MicButton
+            label="Speak"
+            onTranscript={(t) => handlePainTextChange(t)}
+            onFallbackMessage={(m) => setNotice(m)}
+          />
+        </div>
+        <input
+          type="text"
+          value={painNote}
+          onChange={(e) => handlePainTextChange(e.target.value)}
+          placeholder='e.g. "left shoulder sore" or leave blank'
+          className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px] text-[#F5F7FA] focus:border-[#B8F34A] focus:outline-none"
+        />
+        <p className="text-[12px] text-[#A7B0BE]">
+          Safety checks for chest pain, sharp pain, joint instability, or dizziness work offline.
+        </p>
+      </Card>
+
+      <Button fullWidth disabled={loading} onClick={handleMakePlan}>
+        {loading ? "Building your plan..." : `Build ${minutes}-min plan`}
+      </Button>
+
+      <Button
+        variant="secondary"
+        fullWidth
+        onClick={() => router.push("/workout")}
+      >
+        Open active workout
+      </Button>
+
+      <BottomNav />
+    </main>
+  );
+}

@@ -1,0 +1,73 @@
+const express = require("express");
+const multer = require("multer");
+const { requireAuth, requireRole } = require("../middleware/auth");
+const { authLimiter, aiLimiter } = require("../middleware/rateLimit");
+const authController = require("../controllers/authController");
+const exerciseController = require("../controllers/exerciseController");
+const safetyController = require("../controllers/safetyController");
+const planController = require("../controllers/planController");
+const workoutController = require("../controllers/workoutController");
+const voiceController = require("../controllers/voiceController");
+const progressionController = require("../controllers/progressionController");
+
+const router = express.Router();
+
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB limit; audio is never stored
+    files: 1,
+  },
+});
+
+router.get("/health", (_req, res) => {
+  res.status(200).json({ ok: true });
+});
+
+// Auth routes
+router.post("/auth/register", authLimiter, authController.register);
+router.post("/auth/login", authLimiter, authController.login);
+router.post("/auth/logout", requireAuth, requireRole("user", "admin"), authController.logout);
+
+// Current user routes
+router.get("/me", requireAuth, requireRole("user", "admin"), authController.getMe);
+router.put("/me", requireAuth, requireRole("user", "admin"), authController.updateMe);
+router.delete("/me", requireAuth, requireRole("user", "admin"), authController.deleteMe);
+
+// Exercise catalog
+router.get("/exercises", requireAuth, requireRole("user", "admin"), exerciseController.listExercises);
+router.post("/admin/exercises", requireAuth, requireRole("admin"), exerciseController.createExercise);
+router.put("/admin/exercises/:id", requireAuth, requireRole("admin"), exerciseController.updateExercise);
+
+// Safety & planning
+router.post("/safety", requireAuth, requireRole("user", "admin"), aiLimiter, safetyController.evaluateSafety);
+router.post("/plan", requireAuth, requireRole("user", "admin"), aiLimiter, planController.generatePlan);
+router.post("/swaps", requireAuth, requireRole("user", "admin"), planController.getSwaps);
+router.post("/explain", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleExplain);
+
+// Voice
+router.post(
+  "/stt",
+  requireAuth,
+  requireRole("user", "admin"),
+  aiLimiter,
+  audioUpload.single("audio"),
+  voiceController.handleStt
+);
+router.post("/intent", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleIntent);
+router.post("/tts", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleTts);
+
+// Workouts & set logs (own data only)
+router.get("/workouts", requireAuth, requireRole("user", "admin"), workoutController.listWorkouts);
+router.post("/workouts", requireAuth, requireRole("user", "admin"), workoutController.createWorkout);
+router.get("/workouts/:id", requireAuth, requireRole("user", "admin"), workoutController.getWorkoutById);
+router.patch("/workouts/:id", requireAuth, requireRole("user", "admin"), workoutController.updateWorkout);
+router.post("/workouts/:id/sets", requireAuth, requireRole("user", "admin"), workoutController.addSetLog);
+router.patch("/workouts/:id/sets/:setId", requireAuth, requireRole("user", "admin"), workoutController.updateSetLog);
+router.post("/workouts/:id/swaps", requireAuth, requireRole("user", "admin"), planController.getSwaps);
+
+// Progression & exercise history (own data only)
+router.get("/progression", requireAuth, requireRole("user", "admin"), progressionController.getUserProgression);
+router.get("/progression/:exerciseId", requireAuth, requireRole("user", "admin"), progressionController.getExerciseProgression);
+
+module.exports = router;

@@ -1,0 +1,382 @@
+[
+  {
+    "slug": "push-up",
+    "name": "Push-Up",
+    "muscles": ["chest", "shoulders", "triceps", "core"],
+    "equipment": ["bodyweight"],
+    "movement": "horizontal_push",
+    "compound": true,
+    "restSeconds": 75,
+    "cues": ["Body straight from head to heel", "Elbows at 45 degrees", "Lower chest close to floor, press smoothly"]
+  },
+  {
+    "slug": "incline-push-up",
+    "name": "Incline Push-Up",
+    "muscles": ["chest", "shoulders", "triceps"],
+    "equipment": ["bodyweight", "bench"],
+    "movement": "horizontal_push",
+    "compound": true,
+    "restSeconds": 60,
+    "cues": ["Hands on bench or sturdy wall", "Keep core tight", "Control the lowering phase"]
+  },
+  {
+    "slug": "barbell-bench-press",
+    "name": "Barbell Bench Press",
+    "muscles": ["chest", "shoulders", "triceps"],
+    "equipment": ["barbell", "bench"],
+    "movement": "horizontal_push",
+    "compound": true,
+    "restSeconds": 120,
+    "cues": ["Feet planted flat on floor", "Squeeze shoulder blades back", "Lower to mid-chest, press up steadily"]
+  },
+  {
+    "slug": "dumbbell-bench-press",
+    "name": "Dumbbell Bench Press",
+    "muscles": ["chest", "shoulders", "triceps"],
+    "equipment": ["dumbbells", "bench"],
+    "movement": "horizontal_push",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Wrists stacked over elbows", "Lower dumbbells slowly to chest level", "Press up without clanking weights"]
+  },
+  {
+    "slug": "dumbbell-floor-press",
+    "name": "Dumbbell Floor Press",
+    "muscles": ["chest", "shoulders", "triceps"],
+    "equipment": ["dumbbells"],
+    "movement": "horizontal_push",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Lie flat with knees bent", "Lower until triceps gently touch floor", "Press straight up with control"]
+  },
+  {
+    "slug": "cable-chest-press",
+    "name": "Cable Chest Press",
+    "muscles": ["chest", "shoulders", "triceps"],
+    "equipment": ["cable"],
+    "movement": "horizontal_push",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Take a staggered stance", "Keep ribs down and core braced", "Press forward and return slowly"]
+  },
+  {
+    "slug": "chest-press-machine",
+    "name": "Chest Press Machine",
+    "muscles": ["chest", "shoulders", "triceps"],
+    "equipment": ["machine"],
+    "movement": "horizontal_push",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Set seat so handles align with mid-chest", "Keep back flat against pad", "Do not lock elbows harshly"]
+  },
+  {
+    "slug": "dumbbell-shoulder-press",
+    "name": "Dumbbell Shoulder Press",
+    "muscles": ["shoulders", "triceps"],
+    "equipment": ["dumbbells"],
+    "movement": "vertical_push",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Brace core, avoid arching lower back", "Press slightly in front of ears", "Lower slowly to ear level"]
+  },
+  {
+    "slug": "pike-push-up",
+    "name": "Pike Push-Up",
+    "muscles": ["shoulders", "triceps"],
+    "equipment": ["bodyweight"],
+    "movement": "vertical_push",
+    "compound": true,
+    "restSeconds": 75,
+    "cues": ["Lift hips into an inverted V", "Lower top of head forward between hands", "Press back to start"]
+  },
+  {
+    "slug": "dumbbell-lateral-raise",
+    "name": "Dumbbell Lateral Raise",
+    "muscles": ["shoulders"],
+    "equipment": ["dumbbells"],
+    "movement": "lateral_raise",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Slight bend in elbows", "Raise arms to shoulder height", "Lower slowly without swinging"]
+  },
+  {
+    "slug": "cable-lateral-raise",
+    "name": "Cable Lateral Raise",
+    "muscles": ["shoulders"],
+    "equipment": ["cable"],
+    "movement": "lateral_raise",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Stand tall beside pulley", "Lead with your elbow", "Stop at shoulder height"]
+  },
+  {
+    "slug": "dumbbell-row",
+    "name": "One-Arm Dumbbell Row",
+    "muscles": ["back", "biceps"],
+    "equipment": ["dumbbells"],
+    "movement": "horizontal_pull",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Keep spine neutral and chest lifted", "Pull elbow toward your hip", "Lower with full control"]
+  },
+  {
+    "slug": "barbell-bent-over-row",
+    "name": "Barbell Bent-Over Row",
+    "muscles": ["back", "biceps", "core"],
+    "equipment": ["barbell"],
+    "movement": "horizontal_pull",
+    "compound": true,
+    "restSeconds": 105,
+    "cues": ["Hinge hips back with flat back", "Pull bar to lower ribs", "Control the bar on the way down"]
+  },
+  {
+    "slug": "seated-cable-row",
+    "name": "Seated Cable Row",
+    "muscles": ["back", "biceps"],
+    "equipment": ["cable"],
+    "movement": "horizontal_pull",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Sit tall without swinging back", "Pull handle to lower stomach", "Squeeze shoulder blades together"]
+  },
+  {
+    "slug": "inverted-row",
+    "name": "Inverted Row",
+    "muscles": ["back", "biceps", "core"],
+    "equipment": ["pullup_bar"],
+    "movement": "horizontal_pull",
+    "compound": true,
+    "restSeconds": 75,
+    "cues": ["Keep body in a straight line", "Pull chest toward bar", "Pause briefly at top"]
+  },
+  {
+    "slug": "prone-y-t-raise",
+    "name": "Prone Floor T-Raise",
+    "muscles": ["back", "shoulders"],
+    "equipment": ["bodyweight"],
+    "movement": "horizontal_pull",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Lie face down, neck neutral", "Lift arms softly squeezing upper back", "Hold 1 second at top"]
+  },
+  {
+    "slug": "lat-pulldown",
+    "name": "Lat Pulldown",
+    "muscles": ["back", "biceps"],
+    "equipment": ["cable"],
+    "movement": "vertical_pull",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Grip slightly wider than shoulders", "Pull bar to upper chest", "Keep torso steady, slight lean back"]
+  },
+  {
+    "slug": "pull-up",
+    "name": "Pull-Up",
+    "muscles": ["back", "biceps", "core"],
+    "equipment": ["pullup_bar"],
+    "movement": "vertical_pull",
+    "compound": true,
+    "restSeconds": 105,
+    "cues": ["Start from a steady hang", "Drive elbows down to sides", "Lower smoothly without dropping"]
+  },
+  {
+    "slug": "bodyweight-squat",
+    "name": "Bodyweight Squat",
+    "muscles": ["quads", "glutes", "core"],
+    "equipment": ["bodyweight"],
+    "movement": "squat",
+    "compound": true,
+    "restSeconds": 75,
+    "cues": ["Feet about shoulder width apart", "Sit hips back, knees tracking toes", "Keep chest up and heels down"]
+  },
+  {
+    "slug": "goblet-squat",
+    "name": "Goblet Squat",
+    "muscles": ["quads", "glutes", "core"],
+    "equipment": ["dumbbells"],
+    "movement": "squat",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Hold weight close to chest", "Keep elbows inside knees", "Drive through whole foot to stand"]
+  },
+  {
+    "slug": "barbell-back-squat",
+    "name": "Barbell Back Squat",
+    "muscles": ["quads", "glutes", "hamstrings", "core"],
+    "equipment": ["barbell"],
+    "movement": "squat",
+    "compound": true,
+    "restSeconds": 120,
+    "cues": ["Brace belly before descending", "Keep knees in line with toes", "Stand tall without locking back"]
+  },
+  {
+    "slug": "leg-press-machine",
+    "name": "Leg Press Machine",
+    "muscles": ["quads", "glutes"],
+    "equipment": ["machine"],
+    "movement": "squat",
+    "compound": true,
+    "restSeconds": 105,
+    "cues": ["Keep lower back glued to seat", "Lower under control to 90 degrees", "Stop just short of locking knees"]
+  },
+  {
+    "slug": "dumbbell-romanian-deadlift",
+    "name": "Dumbbell Romanian Deadlift",
+    "muscles": ["hamstrings", "glutes", "back"],
+    "equipment": ["dumbbells"],
+    "movement": "hinge",
+    "compound": true,
+    "restSeconds": 105,
+    "cues": ["Soft bend in knees", "Push hips straight back", "Keep weights close to thighs, flat back"]
+  },
+  {
+    "slug": "barbell-romanian-deadlift",
+    "name": "Barbell Romanian Deadlift",
+    "muscles": ["hamstrings", "glutes", "back"],
+    "equipment": ["barbell"],
+    "movement": "hinge",
+    "compound": true,
+    "restSeconds": 120,
+    "cues": ["Bar stays touching legs", "Hinge at hips, spine neutral", "Stop when hamstring stretch peaks"]
+  },
+  {
+    "slug": "glute-bridge",
+    "name": "Glute Bridge",
+    "muscles": ["glutes", "hamstrings", "core"],
+    "equipment": ["bodyweight"],
+    "movement": "hinge",
+    "compound": true,
+    "restSeconds": 60,
+    "cues": ["Lie on back, knees bent", "Squeeze glutes to lift hips", "Do not over-arch lower back"]
+  },
+  {
+    "slug": "reverse-lunge",
+    "name": "Reverse Lunge",
+    "muscles": ["quads", "glutes", "hamstrings"],
+    "equipment": ["bodyweight"],
+    "movement": "lunge",
+    "compound": true,
+    "restSeconds": 75,
+    "cues": ["Step straight back softly", "Front knee stays above midfoot", "Push through front heel to stand"]
+  },
+  {
+    "slug": "dumbbell-reverse-lunge",
+    "name": "Dumbbell Reverse Lunge",
+    "muscles": ["quads", "glutes", "hamstrings"],
+    "equipment": ["dumbbells"],
+    "movement": "lunge",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Hold dumbbells steady at sides", "Lower back knee gently", "Keep torso upright"]
+  },
+  {
+    "slug": "dumbbell-bicep-curl",
+    "name": "Dumbbell Bicep Curl",
+    "muscles": ["biceps"],
+    "equipment": ["dumbbells"],
+    "movement": "elbow_flexion",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Keep elbows pinned by ribs", "Curl smoothly without leaning back", "Lower all the way down"]
+  },
+  {
+    "slug": "cable-bicep-curl",
+    "name": "Cable Bicep Curl",
+    "muscles": ["biceps"],
+    "equipment": ["cable"],
+    "movement": "elbow_flexion",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Stand tall, shoulders relaxed", "Control both up and down", "Avoid swinging hips"]
+  },
+  {
+    "slug": "cable-tricep-pushdown",
+    "name": "Cable Tricep Pushdown",
+    "muscles": ["triceps"],
+    "equipment": ["cable"],
+    "movement": "elbow_extension",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Keep elbows tucked at sides", "Extend forearms fully", "Return slowly to chest height"]
+  },
+  {
+    "slug": "dumbbell-tricep-extension",
+    "name": "Dumbbell Overhead Tricep Extension",
+    "muscles": ["triceps"],
+    "equipment": ["dumbbells"],
+    "movement": "elbow_extension",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Brace core so ribs stay down", "Keep upper arms steady", "Lower weight gently behind head"]
+  },
+  {
+    "slug": "bench-dip",
+    "name": "Bench Dip",
+    "muscles": ["triceps", "shoulders"],
+    "equipment": ["bench", "bodyweight"],
+    "movement": "elbow_extension",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Keep hips close to bench", "Bend knees to make it easier", "Stop at comfortable shoulder depth"]
+  },
+  {
+    "slug": "calf-raise",
+    "name": "Standing Calf Raise",
+    "muscles": ["calves"],
+    "equipment": ["bodyweight"],
+    "movement": "calf_raise",
+    "compound": false,
+    "restSeconds": 45,
+    "cues": ["Rise tall onto balls of feet", "Pause 1 second at top", "Lower slowly with control"]
+  },
+  {
+    "slug": "plank",
+    "name": "Forearm Plank",
+    "muscles": ["core"],
+    "equipment": ["bodyweight"],
+    "movement": "core_brace",
+    "compound": false,
+    "restSeconds": 45,
+    "cues": ["Elbows under shoulders", "Squeeze glutes and brace belly", "Breathe steadily, hips level"]
+  },
+  {
+    "slug": "dead-bug",
+    "name": "Dead Bug",
+    "muscles": ["core"],
+    "equipment": ["bodyweight"],
+    "movement": "core_brace",
+    "compound": false,
+    "restSeconds": 45,
+    "cues": ["Press lower back gently to floor", "Move opposite arm and leg slowly", "Exhale as you extend"]
+  },
+  {
+    "slug": "kettlebell-goblet-squat",
+    "name": "Kettlebell Goblet Squat",
+    "muscles": ["quads", "glutes", "core"],
+    "equipment": ["kettlebell"],
+    "movement": "squat",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Hold kettlebell by horns near chest", "Keep chest proud", "Drive up evenly through feet"]
+  },
+  {
+    "slug": "kettlebell-swing",
+    "name": "Kettlebell Hinge Swing",
+    "muscles": ["glutes", "hamstrings", "core"],
+    "equipment": ["kettlebell"],
+    "movement": "hinge",
+    "compound": true,
+    "restSeconds": 90,
+    "cues": ["Hip hinge, not a squat", "Snap hips forward cleanly", "Let arms float to chest height"]
+  },
+  {
+    "slug": "leg-curl-machine",
+    "name": "Seated Leg Curl Machine",
+    "muscles": ["hamstrings"],
+    "equipment": ["machine"],
+    "movement": "knee_flexion",
+    "compound": false,
+    "restSeconds": 60,
+    "cues": ["Align knee joint with machine pivot", "Pull smoothly through full range", "Return slowly"]
+  }
+]

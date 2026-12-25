@@ -1,0 +1,188 @@
+const bcrypt = require("bcrypt");
+const { z } = require("zod");
+const User = require("../models/User");
+const Workout = require("../models/Workout");
+const SetLog = require("../models/SetLog");
+const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
+
+const BCRYPT_ROUNDS = 12;
+
+const registerSchema = z.object({
+  email: z.string().email().max(254),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128),
+});
+
+const loginSchema = z.object({
+  email: z.string().email().max(254),
+  password: z.string().min(1).max(128),
+});
+
+const profileUpdateSchema = z.object({
+  isAdult: z.boolean().optional(),
+  goal: z.enum(["strength", "muscle", "fat_loss", "fitness", "general"]).optional(),
+  language: z.enum(["en", "hi", "hinglish"]).optional(),
+  dietPref: z.enum(["veg", "non_veg", "eggetarian", "vegan", "any"]).optional(),
+  equipment: z
+    .array(z.string().trim().toLowerCase().min(1).max(40))
+    .max(20)
+    .optional(),
+  hideCalories: z.boolean().optional(),
+  beginnerMode: z.boolean().optional(),
+});
+
+function formatUser(userDoc) {
+  return {
+    id: String(userDoc._id),
+    email: userDoc.email,
+    role: userDoc.role,
+    profile: userDoc.profile || {},
+    createdAt: userDoc.createdAt,
+  };
+}
+
+async function register(req, res, next) {
+  try {
+    const parsed = registerSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "Invalid registration input",
+        details: parsed.error.issues.map((i) => i.message),
+      });
+    }
+
+    const email = parsed.data.email.trim().toLowerCase();
+    const existing = await User.findOne({ email }).lean();
+    if (existing) {
+      return res.status(409).json({ error: "An account with this email already exists" });
+    }
+
+    const passwordHash = await bcrypt.hash(parsed.data.password, BCRYPT_ROUNDS);
+
+    // Always force role to "user". Never trust role from request body.
+    const user = await User.create({
+      email,
+      passwordHash,
+      role: "user",
+      profile: {
+        isAdult: false,
+        goal: "general",
+        language: "hinglish",
+        dietPref: "any",
+        equipment: ["bodyweight"],
+        hideCalories: false,
+        beginnerMode: false,
+      },
+    });
+
+    const token = signToken(user);
+    setAuthCookie(res, token);
+
+    return res.status(201).json({ user: formatUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function login(req, res, next) {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Email or password is wrong" });
+    }
+
+    const email = parsed.data.email.trim().toLowerCase();
+    const user = await User.findOne({ email }).select("+passwordHash");
+    if (!user) {
+      return res.status(401).json({ error: "Email or password is wrong" });
+    }
+
+    const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
+    if (!ok) {
+      return res.status(401).json({ error: "Email or password is wrong" });
+    }
+
+    const token = signToken(user);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({ user: formatUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+function logout(_req, res) {
+  clearAuthCookie(res);
+  return res.status(200).json({ ok: true });
+}
+
+async function getMe(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      clearAuthCookie(res);
+      return res.status(401).json({ error: "Account not found" });
+    }
+    return res.status(200).json({ user: formatUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function updateMe(req, res, next) {
+  try {
+    const parsed = profileUpdateSchema.safeParse(req.body?.profile ?? req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "Invalid profile data",
+        details: parsed.error.issues.map((i) => i.message),
+      });
+    }
+
+    const setFields = {};
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (value !== undefined) {
+        if (key === "equipment") {
+          const uniqueEq = Array.from(new Set(["bodyweight", ...value]));
+          setFields["profile.equipment"] = uniqueEq;
+        } else {
+          setFields[`profile.${key}`] = value;
+        }
+      }
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $set: setFields },
+      { new: true, runValidators: true }
+    );
+
+    if (!user) {
+      return res.status(404).json({ error: "Account not found" });
+    }
+
+    return res.status(200).json({ user: formatUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteMe(req, res, next) {
+  try {
+    await SetLog.deleteMany({ userId: req.user.id });
+    await Workout.deleteMany({ userId: req.user.id });
+    await User.findByIdAndDelete(req.user.id);
+    clearAuthCookie(res);
+    return res.status(200).json({ ok: true });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = {
+  register,
+  login,
+  logout,
+  getMe,
+  updateMe,
+  deleteMe,
+};

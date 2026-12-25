@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0F1115;
+  --surface: #1A1E26;
+  --text: #F5F7FA;
+  --muted: #A7B0BE;
+  --primary: #B8F34A;
+  --danger: #FF6B6B;
+  --border: #2C323D;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-foreground: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-danger: var(--danger);
+  --color-border: var(--border);
+  --font-sans: var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+.tap-target {
+  min-height: 48px;
+}

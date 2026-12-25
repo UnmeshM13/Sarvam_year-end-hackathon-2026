@@ -1,0 +1,207 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card } from "@/components/Card";
+import { Button } from "@/components/Button";
+import { Alert } from "@/components/Alert";
+import { BottomNav } from "@/components/BottomNav";
+import { apiFetch, ApiError, EQUIPMENT_OPTIONS, type UserData } from "@/lib/api";
+import { saveLocalActiveWorkout } from "@/lib/offline/storage";
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<UserData | null>(null);
+  const [goal, setGoal] = useState("general");
+  const [language, setLanguage] = useState("hinglish");
+  const [dietPref, setDietPref] = useState("any");
+  const [equipment, setEquipment] = useState<string[]>(["bodyweight"]);
+  const [beginnerMode, setBeginnerMode] = useState(false);
+  const [hideCalories, setHideCalories] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiFetch<{ user: UserData }>("/api/me")
+      .then((res) => {
+        setUser(res.user);
+        const p = res.user.profile;
+        setGoal(p.goal || "general");
+        setLanguage(p.language || "hinglish");
+        setDietPref(p.dietPref || "any");
+        setEquipment(p.equipment || ["bodyweight"]);
+        setBeginnerMode(Boolean(p.beginnerMode));
+        setHideCalories(Boolean(p.hideCalories));
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+        }
+      });
+  }, [router]);
+
+  function toggleEq(id: string) {
+    if (id === "bodyweight") return;
+    setEquipment((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  async function handleSave() {
+    setMessage(null);
+    setError(null);
+    setSaving(true);
+    try {
+      await apiFetch("/api/me", {
+        method: "PUT",
+        body: JSON.stringify({ goal, language, dietPref, equipment, beginnerMode, hideCalories }),
+      });
+      setMessage("Settings saved.");
+    } catch {
+      setError("Could not save settings. Retry.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await apiFetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clear local state either way
+    }
+    saveLocalActiveWorkout(null);
+    router.push("/login");
+  }
+
+  async function handleDeleteAccount() {
+    const confirmed = window.confirm(
+      "Delete your account and all workouts & set logs? This cannot be undone."
+    );
+    if (!confirmed) return;
+    try {
+      await apiFetch("/api/me", { method: "DELETE" });
+      saveLocalActiveWorkout(null);
+      router.push("/register");
+    } catch {
+      setError("Could not delete account right now.");
+    }
+  }
+
+  return (
+    <main className="space-y-4">
+      <header className="pt-2 space-y-1">
+        <p className="text-[14px] font-semibold text-[#B8F34A]">PROFILE</p>
+        <h1 className="text-[28px] font-bold">Settings</h1>
+        {user ? <p className="text-[14px] text-[#A7B0BE]">{user.email}</p> : null}
+      </header>
+
+      {message ? <Alert variant="success">{message}</Alert> : null}
+      {error ? <Alert variant="danger">{error}</Alert> : null}
+
+      <Card className="space-y-3">
+        <label className="block space-y-1.5">
+          <span className="text-[14px] text-[#A7B0BE]">Goal</span>
+          <select
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+          >
+            <option value="general">General Fitness</option>
+            <option value="strength">Build Strength</option>
+            <option value="muscle">Build Muscle</option>
+            <option value="fat_loss">Get Leaner</option>
+            <option value="fitness">Stamina & Energy</option>
+          </select>
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-[14px] text-[#A7B0BE]">Language</span>
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+          >
+            <option value="hinglish">Hinglish</option>
+            <option value="hi">Hindi (हिन्दी)</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+
+        <label className="block space-y-1.5">
+          <span className="text-[14px] text-[#A7B0BE]">Diet preference</span>
+          <select
+            value={dietPref}
+            onChange={(e) => setDietPref(e.target.value)}
+            className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+          >
+            <option value="any">No preference</option>
+            <option value="veg">Vegetarian</option>
+            <option value="eggetarian">Eggetarian</option>
+            <option value="non_veg">Non-Vegetarian</option>
+            <option value="vegan">Vegan</option>
+          </select>
+        </label>
+
+        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3">
+          <span className="text-[14px]">Beginner mode</span>
+          <input
+            type="checkbox"
+            checked={beginnerMode}
+            onChange={(e) => setBeginnerMode(e.target.checked)}
+            className="h-5 w-5 accent-[#B8F34A]"
+          />
+        </label>
+
+        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3">
+          <span className="text-[14px]">Hide calorie numbers</span>
+          <input
+            type="checkbox"
+            checked={hideCalories}
+            onChange={(e) => setHideCalories(e.target.checked)}
+            className="h-5 w-5 accent-[#B8F34A]"
+          />
+        </label>
+      </Card>
+
+      <Card className="space-y-3">
+        <p className="text-[16px] font-semibold">Available equipment</p>
+        <div className="flex flex-wrap gap-2">
+          {EQUIPMENT_OPTIONS.map((opt) => {
+            const active = equipment.includes(opt.id);
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => toggleEq(opt.id)}
+                className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] font-medium ${
+                  active
+                    ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
+                    : "border-[#2C323D] bg-[#0F1115] text-[#F5F7FA]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Button fullWidth disabled={saving} onClick={handleSave}>
+        {saving ? "Saving..." : "Save changes"}
+      </Button>
+
+      <div className="space-y-2 pt-2">
+        <Button fullWidth variant="secondary" onClick={handleLogout}>
+          Sign out
+        </Button>
+        <Button fullWidth variant="danger" onClick={handleDeleteAccount}>
+          Delete account & data
+        </Button>
+      </div>
+
+      <BottomNav />
+    </main>
+  );
+}
