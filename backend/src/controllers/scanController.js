@@ -92,4 +92,7 @@ async function handleScan(req, res) {
   }
 }
 
-module.exports = { handleScan, SUPPORTED_EQUIPMENT };
+module.exports = {
+  handleScan,
+  SUPPORTED_EQUIPMENT,
+};

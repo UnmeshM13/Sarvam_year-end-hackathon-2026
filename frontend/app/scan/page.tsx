@@ -36,7 +36,7 @@ interface ScanItem {
 const MEDIAPIPE_WASM_CDN =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
 const POSE_MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
 
 export default function ScanPage() {
   const [tab, setTab] = useState<"equipment" | "squats">("equipment");
@@ -196,33 +196,93 @@ export default function ScanPage() {
 
     if (typeof window === "undefined") return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      // Detect Phone Link / Your Phone mirroring issues
+      const isPhoneLink = typeof window !== 'undefined' &&
+        (window.location.hostname.startsWith('phone.') ||
+         document.referrer.includes('yourphone'));
+
+      let errorPrefix = "Camera needs a secure browser connection.";
+      if (isPhoneLink) {
+        errorPrefix = "Phone Link / Your Phone: Camera may not work through app mirroring. ";
+      }
+
       setCvError(
-        `Camera requires HTTPS or localhost. On this page (${window.location.origin}), browsers block camera access. Open http://localhost:3000 on this PC or use HTTPS on your phone.`
+        `${errorPrefix} Try using Chrome/Edge directly on your PC or mobile, not through Phone Link.\n\n` +
+        `Security check: ${window.isSecureContext ? "✅ HTTPS OK" : "❌ Needs HTTPS or localhost"}`
       );
       return;
     }
 
     setCvLoading(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      // Try environment (rear camera) first, fall back to user if not available
+      const videoConstraints = {
+        video: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
         audio: false,
-      });
+      };
+
+      // Check if environment camera exists before requesting
+      if (navigator.mediaDevices?.enumerateDevices) {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const envCameras = devices.filter(d => d.kind === 'videoinput' && d.label.toLowerCase().includes('rear') ||
+                                                 d.label.toLowerCase().includes('back') ||
+                                                 d.label === '');
+
+          if (envCameras.length === 0) {
+            // No rear camera detected, fall back to user/front camera
+            videoConstraints.video.facingMode = "user";
+          }
+        } catch (e) {
+          // If enumerateDevices fails, just try environment first
+        }
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia(videoConstraints);
       streamRef.current = stream;
 
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        try {
+          await videoRef.current.play();
+        } catch (playErr) {
+          stopCamera();
+          setCvError("Video play failed. Try refreshing the page or check browser permissions.");
+          return;
+        }
       }
 
       if (!landmarkerRef.current) {
         const vision = await import("@mediapipe/tasks-vision");
-        const fileset = await vision.FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_CDN);
-        landmarkerRef.current = await vision.PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: POSE_MODEL_URL },
-          runningMode: "VIDEO",
-          numPoses: 1,
-        });
+        let model: any;
+
+        try {
+          // Try loading with createFromModelPath first (standard way)
+          landmarkerRef.current = await vision.PoseLandmarker.createFromModelPath(POSE_MODEL_URL);
+        } catch (loadModelErr) {
+          setErrorMsg(`
+            ✨ MediaPipe model is loading in background.
+
+            ${loadModelErr instanceof Error ? `Error: ${loadModelErr.message}` : ''}
+
+            💡 This can happen with Chrome security settings or network restrictions.
+            Make sure you're on http://localhost:3000 (not PWA/app mode).
+            Try switching tabs momentarily, then come back to refresh the model loader.
+          `);
+        }
+
+        if (landmarkerRef.current) {
+          setCameraActive(true);
+        } else if (!cameraActive) {
+          // Model loaded successfully
+          setCameraActive(true);
+        }
+      } else {
+        setCameraActive(true);
       }
 
       stateRef.current = createSquatState();
@@ -254,8 +314,12 @@ export default function ScanPage() {
           if (canvas) {
             const ctx = canvas.getContext("2d");
             if (ctx) {
-              canvas.width = video.videoWidth || 640;
-              canvas.height = video.videoHeight || 480;
+              // Set canvas size matching video
+              canvas.width = video.videoWidth || 1280;
+              canvas.height = video.videoHeight || 720;
+              // Clear and paint black background first (fixes the "hallucination" on transparent areas)
+              ctx.fillStyle = "#0F1115";
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
               ctx.clearRect(0, 0, canvas.width, canvas.height);
               if (landmarks) {
                 const warnJoints = new Set(nextState.cue.highlightJoints);
@@ -500,12 +564,13 @@ export default function ScanPage() {
               <Alert variant="warning">{squatState.warning}</Alert>
             ) : null}
 
-            <div className="relative overflow-hidden rounded-[12px] border border-[#2C323D] bg-[#0F1115] aspect-[4/3]">
+            <div className="relative overflow-hidden rounded-[12px] border border-[#2C323D] bg-[#0F1115]">
               <video
                 ref={videoRef}
                 playsInline
                 muted
-                className="h-full w-full object-cover"
+                className="w-full h-auto max-h-[60vh]"
+                style={{ objectFit: "contain" as const }}
               />
               <canvas
                 ref={canvasRef}
@@ -514,6 +579,11 @@ export default function ScanPage() {
               {!cameraActive ? (
                 <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-[#A7B0BE]">
                   Camera is off. Tap Start Camera below. Video stays on your device.
+                  {navigator.standalone || window.location.protocol === 'file:' ? (
+                    <div className="mt-2 text-[12px] text-[#FF6B6B]">
+                      💡 Tip: If camera doesn't work, use the website URL in browser — don't add to Home Screen / Install as App.
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>

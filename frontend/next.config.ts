@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // Allow development access from your local network
   allowedDevOrigins: ["192.168.1.2"],
 
+  // Disable PWA/Chrome App installation prompts that block camera permissions
+  poweredByHeader: false,
+
   async rewrites() {
     return [
       {

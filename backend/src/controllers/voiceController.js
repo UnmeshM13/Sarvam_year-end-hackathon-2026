@@ -175,9 +175,31 @@ async function handleTts(req, res) {
   }
 }
 
+// Disabled to save tokens - comment out if needed in future
+/*
+async function handleTts(req, res) {
+  const parsed = ttsBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid TTS request" });
+  }
+  try {
+    const result = await synthesizeSpeech({
+      text: parsed.data.text,
+      languageCode: parsed.data.languageCode,
+      useClipModel: parsed.data.clip,
+    });
+    return res.status(200).json({
+      audios: result?.audios || [],
+      requestId: result?.request_id || null,
+    });
+  } catch {
+    return res.status(503).json({ error: "Voice playback unavailable right now." });
+  }
+}
+*/
+
 module.exports = {
   handleStt,
   handleIntent,
   handleExplain,
-  handleTts,
 };
