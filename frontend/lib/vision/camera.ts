@@ -1,6 +1,6 @@
 import { createEngineState, processFrame } from "./engine";
 import { drawPoseOverlay } from "./overlay";
-import type { MovementConfig, RepEngineState } from "./types";
+import type { MovementConfig, PoseLandmark, RepEngineState } from "./types";
 
 const MEDIAPIPE_WASM_CDN =
   "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
@@ -11,6 +11,7 @@ export interface PoseCameraCallbacks {
   onState: (state: RepEngineState) => void;
   onRepCompleted?: (count: number) => void;
   onWarnCue?: (message: string, cueId: string) => void;
+  onPoseFrame?: (landmarks: PoseLandmark[] | null, aspectRatio: number) => void;
 }
 
 /**
@@ -135,6 +136,7 @@ export class PoseCameraController {
         });
         this.state = nextState;
         this.callbacks.onState(nextState);
+        this.callbacks.onPoseFrame?.(landmarks, aspectRatio);
 
         if (nextState.visible && nextState.cue.severity === "warn") {
           this.callbacks.onWarnCue?.(nextState.cue.message, nextState.cue.id);

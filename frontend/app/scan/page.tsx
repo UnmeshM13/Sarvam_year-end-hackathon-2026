@@ -8,7 +8,16 @@ import { BottomNav } from "@/components/BottomNav";
 import { apiFetch, EQUIPMENT_OPTIONS, type WorkoutRecord } from "@/lib/api";
 import { PoseCameraController } from "@/lib/vision/camera";
 import { createEngineState } from "@/lib/vision/engine";
-import { SQUAT_CONFIG } from "@/lib/vision/movementConfigs";
+import {
+  EXERCISE_TRACKING_LIST,
+  EXERCISE_TRACKING_MAP,
+  TRACKING_MODE_LABEL,
+  resolveMovementConfig,
+} from "@/lib/vision/exerciseRegistry";
+import {
+  suggestMovementFromPose,
+  type AutoRecognizeSuggestion,
+} from "@/lib/vision/autoRecognize";
 import type { RepEngineState } from "@/lib/vision/types";
 
 interface ScanItem {
@@ -20,7 +29,7 @@ interface ScanItem {
 }
 
 export default function ScanPage() {
-  const [tab, setTab] = useState<"equipment" | "squats">("equipment");
+  const [tab, setTab] = useState<"equipment" | "tracker">("tracker");
 
   // Equipment scan state
   const [selectedEq, setSelectedEq] = useState<string[]>(["bodyweight"]);
@@ -30,17 +39,31 @@ export default function ScanPage() {
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Unified camera engine state (currently Squat)
+  // Selected exercise (defaults to planned active workout exercise)
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>("bodyweight-squat");
+  const selectedEntry = EXERCISE_TRACKING_MAP[selectedExerciseId] || EXERCISE_TRACKING_MAP["bodyweight-squat"];
+  const activeConfig = resolveMovementConfig(selectedEntry.slug);
+
+  // Auto-recognition (conservative, always asks before switching)
+  const [autoDetect, setAutoDetect] = useState(false);
+  const autoDetectRef = useRef(false);
+  const [suggestion, setSuggestion] = useState<AutoRecognizeSuggestion | null>(null);
+  const currentMovementRef = useRef(selectedEntry.movement);
+  const lastSuggestAtRef = useRef(0);
+
+  // Unified camera engine state
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const controllerRef = useRef<PoseCameraController | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cvLoading, setCvLoading] = useState(false);
   const [cvError, setCvError] = useState<string | null>(null);
-  const [squatState, setSquatState] = useState<RepEngineState>(() =>
-    createEngineState(SQUAT_CONFIG)
+  const [engineState, setEngineState] = useState<RepEngineState>(() =>
+    createEngineState(resolveMovementConfig("bodyweight-squat"))
   );
-  const [savedSquatMsg, setSavedSquatMsg] = useState<string | null>(null);
+  const [manualReps, setManualReps] = useState("10");
+  const [manualWeight, setManualWeight] = useState("0");
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [voiceCoach, setVoiceCoach] = useState(true);
   const voiceCoachRef = useRef(true);
   const lastSpokenAtRef = useRef(0);
@@ -50,6 +73,15 @@ export default function ScanPage() {
   useEffect(() => {
     voiceCoachRef.current = voiceCoach;
   }, [voiceCoach]);
+
+  useEffect(() => {
+    autoDetectRef.current = autoDetect;
+    if (!autoDetect) setSuggestion(null);
+  }, [autoDetect]);
+
+  useEffect(() => {
+    currentMovementRef.current = selectedEntry.movement;
+  }, [selectedEntry.movement]);
 
   async function speakCoachCue(text: string, cueId: string) {
     if (!voiceCoachRef.current) return;
@@ -81,11 +113,24 @@ export default function ScanPage() {
     }
   }
 
+  // Load user equipment and default to the active workout's planned exercise
   useEffect(() => {
     apiFetch<{ user: { profile?: { equipment?: string[] } } }>("/api/me")
       .then((res) => {
         if (res.user?.profile?.equipment) {
           setSelectedEq(res.user.profile.equipment);
+        }
+      })
+      .catch(() => {});
+
+    apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
+      .then((res) => {
+        const w = res.workout;
+        if (!w) return;
+        const candidateId =
+          w.currentExerciseId || w.plan?.exercises?.[0]?.exerciseId || null;
+        if (candidateId && EXERCISE_TRACKING_MAP[candidateId]) {
+          selectExercise(candidateId);
         }
       })
       .catch(() => {});
@@ -97,13 +142,40 @@ export default function ScanPage() {
 
   function getController(): PoseCameraController {
     if (!controllerRef.current) {
-      controllerRef.current = new PoseCameraController(SQUAT_CONFIG, {
-        onState: (next) => setSquatState(next),
+      controllerRef.current = new PoseCameraController(activeConfig, {
+        onState: (next) => setEngineState(next),
         onRepCompleted: (count) => speakCoachCue(`Good rep ${count}.`, `rep-${count}`),
         onWarnCue: (message, cueId) => speakCoachCue(message, cueId),
+        onPoseFrame: (landmarks, aspectRatio) => {
+          if (!autoDetectRef.current) return;
+          const now = Date.now();
+          if (now - lastSuggestAtRef.current < 3000) return;
+          const s = suggestMovementFromPose(landmarks, aspectRatio, currentMovementRef.current);
+          if (s) {
+            lastSuggestAtRef.current = now;
+            setSuggestion(s);
+          }
+        },
       });
     }
     return controllerRef.current;
+  }
+
+  function selectExercise(exerciseId: string) {
+    const entry = EXERCISE_TRACKING_MAP[exerciseId];
+    if (!entry) return;
+    setSelectedExerciseId(exerciseId);
+    setSuggestion(null);
+    setSavedMsg(null);
+    const nextCfg = resolveMovementConfig(exerciseId);
+    if (entry.trackingMode === "manual_only") {
+      stopCamera();
+    }
+    if (controllerRef.current) {
+      controllerRef.current.setConfig(nextCfg);
+    } else {
+      setEngineState(createEngineState(nextCfg));
+    }
   }
 
   function toggleEquipment(id: string) {
@@ -172,14 +244,17 @@ export default function ScanPage() {
     setCameraActive(false);
   }
 
-  async function startSquatCamera() {
+  async function startCamera() {
+    if (selectedEntry.trackingMode === "manual_only") return;
     setCvError(null);
-    setSavedSquatMsg(null);
+    setSavedMsg(null);
     if (!videoRef.current) return;
 
     setCvLoading(true);
     try {
-      await getController().start(videoRef.current, canvasRef.current);
+      const ctrl = getController();
+      ctrl.setConfig(resolveMovementConfig(selectedEntry.slug));
+      await ctrl.start(videoRef.current, canvasRef.current);
       setCameraActive(true);
     } catch (err) {
       stopCamera();
@@ -195,41 +270,56 @@ export default function ScanPage() {
     }
   }
 
-  function adjustCount(delta: number) {
-    getController().adjustCount(delta);
-  }
+  async function saveLoggedSet() {
+    setSavedMsg(null);
+    const isManual = selectedEntry.trackingMode === "manual_only";
+    const isHold = selectedEntry.trackingMode === "timed_hold";
 
-  async function saveSquatSet() {
-    setSavedSquatMsg(null);
-    if (squatState.count < 1) {
-      setSavedSquatMsg("Complete or add at least 1 squat rep before saving.");
+    const repsValue = isManual
+      ? Math.max(0, Math.round(Number(manualReps) || 0))
+      : isHold
+        ? Math.max(0, Math.round(engineState.holdSeconds))
+        : engineState.count;
+    const weightValue = isManual ? Math.max(0, Number(manualWeight) || 0) : 0;
+
+    if (repsValue < 1) {
+      setSavedMsg(
+        isHold
+          ? "Hold for at least 1 second before saving."
+          : "Complete or add at least 1 rep before saving."
+      );
       return;
     }
+
     try {
       const active = await apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active");
       if (!active.workout) {
-        setSavedSquatMsg("Start a workout on Today first to save your squat set.");
+        setSavedMsg("Start a workout on Today first to save this set.");
         return;
       }
       const setNo =
-        (active.workout.sets || []).filter((s) => s.exerciseId === "bodyweight-squat").length + 1;
+        (active.workout.sets || []).filter((s) => s.exerciseId === selectedEntry.slug).length + 1;
       const clientEventId =
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
-          : `sq-${Date.now()}`;
+          : `cam-${Date.now()}`;
       await apiFetch(`/api/workouts/${active.workout._id}/sets`, {
         method: "POST",
         body: JSON.stringify({
-          exerciseId: "bodyweight-squat",
+          exerciseId: selectedEntry.slug,
           setNo,
-          weightKg: 0,
-          reps: squatState.count,
+          weightKg: weightValue,
+          reps: repsValue,
           clientEventId,
         }),
       });
-      setSavedSquatMsg(`Saved ${squatState.count} bodyweight squats (Set ${setNo}).`);
+      setSavedMsg(
+        isHold
+          ? `Saved ${repsValue}s hold for ${selectedEntry.name} (Set ${setNo}).`
+          : `Saved ${repsValue} reps for ${selectedEntry.name} (Set ${setNo}).`
+      );
     } catch {
-      setSavedSquatMsg("Could not save squat set. Sign in and try again.");
+      setSavedMsg("Could not save set. Sign in and try again.");
     }
   }
 
@@ -237,10 +327,16 @@ export default function ScanPage() {
     <main className="space-y-4">
       <header className="pt-2 space-y-1">
         <p className="text-[14px] font-semibold text-[#B8F34A]">CAMERA & CV</p>
-        <h1 className="text-[28px] font-bold">Scan & Squat Counter</h1>
+        <h1 className="text-[28px] font-bold">Scan & Form Coach</h1>
       </header>
 
       <div className="grid grid-cols-2 gap-2">
+        <Button
+          variant={tab === "tracker" ? "primary" : "secondary"}
+          onClick={() => setTab("tracker")}
+        >
+          Form & Counter
+        </Button>
         <Button
           variant={tab === "equipment" ? "primary" : "secondary"}
           onClick={() => {
@@ -249,12 +345,6 @@ export default function ScanPage() {
           }}
         >
           Equipment Scan
-        </Button>
-        <Button
-          variant={tab === "squats" ? "primary" : "secondary"}
-          onClick={() => setTab("squats")}
-        >
-          Squat Counter
         </Button>
       </div>
 
@@ -332,110 +422,213 @@ export default function ScanPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          {cvError ? <Alert variant="warning">{cvError}</Alert> : null}
-          {savedSquatMsg ? <Alert variant="info">{savedSquatMsg}</Alert> : null}
-
-          <Card className="space-y-3">
+          <Card className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-[13px] text-[#A7B0BE]">Full squats counted</p>
-                <p className="text-[40px] font-bold leading-none tabular-nums text-[#B8F34A]">
-                  {squatState.count}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-[12px] uppercase font-bold text-[#F5F7FA]">
-                  Phase: {squatState.phase}
-                </p>
-                <p className="text-[13px] text-[#A7B0BE] tabular-nums">
-                  Knee: {squatState.lastAngle !== null ? `${squatState.lastAngle}°` : "—"}
-                  {squatState.torsoAngle !== null ? ` · Torso: ${squatState.torsoAngle}°` : ""}
-                </p>
-              </div>
-            </div>
-
-            <div
-              className={`rounded-[12px] border p-3 flex items-start justify-between gap-2 ${
-                squatState.cue.severity === "warn"
-                  ? "border-[#FF6B6B] bg-[#2A1719]"
-                  : "border-[#B8F34A]/60 bg-[#192413]"
-              }`}
-            >
-              <div className="space-y-0.5">
-                <p className="text-[12px] font-bold uppercase text-[#F5F7FA]">
-                  {squatState.cue.severity === "warn" ? "POSTURE FIX" : "POSTURE OK"}
-                </p>
-                <p className="text-[14px] font-medium text-[#F5F7FA]">
-                  {squatState.cue.message}
-                </p>
-                <p className="text-[12px] text-[#A7B0BE]">{squatState.cue.hinglish}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVoiceCoach((v) => !v)}
-                className={`shrink-0 rounded-[10px] border px-2.5 py-2 text-[12px] font-semibold min-h-[40px] ${
-                  voiceCoach
-                    ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                    : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+              <label htmlFor="exercise-select" className="text-[14px] font-semibold text-[#A7B0BE]">
+                Exercise (planned default)
+              </label>
+              <span
+                className={`rounded px-2 py-0.5 text-[11px] font-bold uppercase ${
+                  selectedEntry.trackingMode === "auto_count"
+                    ? "bg-[#B8F34A] text-[#0F1115]"
+                    : selectedEntry.trackingMode === "timed_hold"
+                      ? "bg-[#F5F7FA] text-[#0F1115]"
+                      : "bg-[#2C323D] text-[#A7B0BE]"
                 }`}
               >
-                {voiceCoach ? "Voice ON" : "Voice OFF"}
-              </button>
+                {TRACKING_MODE_LABEL[selectedEntry.trackingMode]}
+              </span>
             </div>
+            <select
+              id="exercise-select"
+              value={selectedEntry.slug}
+              onChange={(e) => selectExercise(e.target.value)}
+              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[15px] text-[#F5F7FA]"
+            >
+              {EXERCISE_TRACKING_LIST.map((ex) => (
+                <option key={ex.slug} value={ex.slug}>
+                  {ex.name} — {TRACKING_MODE_LABEL[ex.trackingMode]}
+                </option>
+              ))}
+            </select>
+            <p className="text-[12px] text-[#A7B0BE]">{activeConfig.cameraTip}</p>
+          </Card>
 
-            {squatState.warning ? (
-              <Alert variant="warning">{squatState.warning}</Alert>
-            ) : null}
-
-            <div className="relative overflow-hidden rounded-[12px] border border-[#2C323D] bg-[#0F1115]">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-auto max-h-[60vh] object-contain"
-              />
-              <canvas
-                ref={canvasRef}
-                className="pointer-events-none absolute inset-0 h-full w-full object-contain"
-              />
-              {!cameraActive ? (
-                <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-[#A7B0BE]">
-                  Camera is off. Tap Start Camera below. Video stays on your device.
-                </div>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {cameraActive ? (
-                <Button variant="danger" onClick={stopCamera}>
-                  Stop Camera
+          {suggestion ? (
+            <Alert variant="warning" title={`Looks like ${suggestion.label}?`}>
+              <p className="mb-2">{suggestion.reason}</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" onClick={() => setSuggestion(null)}>
+                  Keep {selectedEntry.name}
                 </Button>
+                <Button onClick={() => selectExercise(suggestion.suggestedExerciseId)}>
+                  Switch
+                </Button>
+              </div>
+            </Alert>
+          ) : null}
+
+          {cvError ? <Alert variant="warning">{cvError}</Alert> : null}
+          {savedMsg ? <Alert variant="info">{savedMsg}</Alert> : null}
+
+          {selectedEntry.trackingMode === "manual_only" ? (
+            <Card className="space-y-3">
+              <Alert variant="info" title="Manual only">
+                {selectedEntry.manualReason ||
+                  "This exercise cannot be tracked reliably with one phone camera."}
+              </Alert>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1">
+                  <span className="text-[12px] text-[#A7B0BE]">Weight (kg)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={manualWeight}
+                    onChange={(e) => setManualWeight(e.target.value)}
+                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[12px] text-[#A7B0BE]">Reps</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={manualReps}
+                    onChange={(e) => setManualReps(e.target.value)}
+                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                  />
+                </label>
+              </div>
+              <Button fullWidth onClick={saveLoggedSet}>
+                Save manual set
+              </Button>
+            </Card>
+          ) : (
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[13px] text-[#A7B0BE]">
+                    {selectedEntry.trackingMode === "timed_hold"
+                      ? "Hold time (seconds)"
+                      : "Full reps counted"}
+                  </p>
+                  <p className="text-[40px] font-bold leading-none tabular-nums text-[#B8F34A]">
+                    {selectedEntry.trackingMode === "timed_hold"
+                      ? `${engineState.holdSeconds.toFixed(1)}s`
+                      : engineState.count}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[12px] uppercase font-bold text-[#F5F7FA]">
+                    Phase: {engineState.phase}
+                  </p>
+                  <p className="text-[13px] text-[#A7B0BE] tabular-nums">
+                    Angle: {engineState.lastAngle !== null ? `${engineState.lastAngle}°` : "—"}
+                    {engineState.torsoAngle !== null ? ` · Torso: ${engineState.torsoAngle}°` : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                className={`rounded-[12px] border p-3 flex items-start justify-between gap-2 ${
+                  engineState.cue.severity === "warn"
+                    ? "border-[#FF6B6B] bg-[#2A1719]"
+                    : "border-[#B8F34A]/60 bg-[#192413]"
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <p className="text-[12px] font-bold uppercase text-[#F5F7FA]">
+                    {engineState.cue.severity === "warn" ? "POSTURE FIX" : "POSTURE OK"}
+                  </p>
+                  <p className="text-[14px] font-medium text-[#F5F7FA]">
+                    {engineState.cue.message}
+                  </p>
+                  <p className="text-[12px] text-[#A7B0BE]">{engineState.cue.hinglish}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setVoiceCoach((v) => !v)}
+                  className={`shrink-0 rounded-[10px] border px-2.5 py-2 text-[12px] font-semibold min-h-[40px] ${
+                    voiceCoach
+                      ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
+                      : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+                  }`}
+                >
+                  {voiceCoach ? "Voice ON" : "Voice OFF"}
+                </button>
+              </div>
+
+              {engineState.warning ? (
+                <Alert variant="warning">{engineState.warning}</Alert>
+              ) : null}
+
+              <div className="relative overflow-hidden rounded-[12px] border border-[#2C323D] bg-[#0F1115]">
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  className="w-full h-auto max-h-[60vh] object-contain"
+                />
+                <canvas
+                  ref={canvasRef}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                />
+                {!cameraActive ? (
+                  <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-[#A7B0BE]">
+                    Camera is off. Tap Start Camera below. Video stays on your device.
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {cameraActive ? (
+                  <Button variant="danger" onClick={stopCamera}>
+                    Stop Camera
+                  </Button>
+                ) : (
+                  <Button disabled={cvLoading} onClick={startCamera}>
+                    {cvLoading ? "Starting..." : "Start Camera"}
+                  </Button>
+                )}
+                <Button variant="secondary" onClick={saveLoggedSet}>
+                  Save as set
+                </Button>
+              </div>
+
+              {selectedEntry.trackingMode === "auto_count" ? (
+                <div className="grid grid-cols-3 gap-2">
+                  <Button variant="secondary" onClick={() => getController().adjustCount(-1)}>
+                    -1
+                  </Button>
+                  <Button variant="secondary" onClick={() => getController().adjustCount(1)}>
+                    +1
+                  </Button>
+                  <Button variant="secondary" onClick={() => getController().reset()}>
+                    Reset
+                  </Button>
+                </div>
               ) : (
-                <Button disabled={cvLoading} onClick={startSquatCamera}>
-                  {cvLoading ? "Starting..." : "Start Camera"}
+                <Button fullWidth variant="secondary" onClick={() => getController().reset()}>
+                  Reset hold timer
                 </Button>
               )}
-              <Button variant="secondary" onClick={saveSquatSet}>
-                Save as set
-              </Button>
-            </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <Button variant="secondary" onClick={() => adjustCount(-1)}>
-                -1
-              </Button>
-              <Button variant="secondary" onClick={() => adjustCount(1)}>
-                +1
-              </Button>
-              <Button variant="secondary" onClick={() => getController().reset()}>
-                Reset
-              </Button>
-            </div>
+              <label className="flex items-center justify-between min-h-[44px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[13px]">
+                <span className="text-[#A7B0BE]">Suggest exercise switch (asks first)</span>
+                <input
+                  type="checkbox"
+                  checked={autoDetect}
+                  onChange={(e) => setAutoDetect(e.target.checked)}
+                  className="h-5 w-5 accent-[#B8F34A]"
+                />
+              </label>
 
-            <p className="text-[12px] text-[#A7B0BE]">
-              Runs on-device with MediaPipe. Only full reps (hip below parallel then standing tall) are counted; video never leaves your device.
-            </p>
-          </Card>
+              <p className="text-[12px] text-[#A7B0BE]">
+                Runs on-device with MediaPipe. Video never leaves your device.
+              </p>
+            </Card>
+          )}
         </div>
       )}
 
