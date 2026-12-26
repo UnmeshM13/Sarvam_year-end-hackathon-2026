@@ -32,9 +32,10 @@ function errorHandler(err, _req, res, _next) {
     : 500;
 
   if (status >= 500) {
-    // Do not log secrets, tokens, passwords, audio, or health messages.
-    console.error("Server error:", err);
-    console.error("Stack trace:", err?.stack);
+    // Do not log secrets, tokens, passwords, connection URIs, audio, or health messages.
+    const safeName = err && err.name ? err.name : "Error";
+    const safeCode = err && err.code ? ` (${err.code})` : "";
+    console.error(`Server error: ${safeName}${safeCode}`);
   }
 
   return res.status(status).json({
