@@ -1,0 +1,2 @@
+- [scan-page-cv-fix](memory/scan-page-cv-fix.md) — Fixed CV squat tracking with pose_landmarker_full model, better camera handling, and improved state updates
+- [done-task](backend/done_task.md) — Documented all completed work in the Gym Buddy backend project including authentication, database models, workout management, safety features, voice processing, AI integration, equipment management, security implementation, and API routes

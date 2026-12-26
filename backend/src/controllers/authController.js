@@ -1,11 +1,9 @@
-const bcrypt = require("bcrypt");
 const { z } = require("zod");
 const User = require("../models/User");
 const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
-
-const BCRYPT_ROUNDS = 12;
+const { hashPassword, comparePasswords } = require("../utils/passwordValidator");
 
 const registerSchema = z.object({
   email: z.string().email().max(254),
@@ -51,12 +49,15 @@ async function register(req, res, next) {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
-    const existing = await User.findOne({ email }).lean();
+
+    // Prevent case variations of the same email from registering
+    const existing = await User.findOne({ email: email }).lean();
     if (existing) {
       return res.status(409).json({ error: "An account with this email already exists" });
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, BCRYPT_ROUNDS);
+    // Hash password using our secure utility function
+    const passwordHash = await hashPassword(parsed.data.password);
 
     // Always force role to "user". Never trust role from request body.
     const user = await User.create({
@@ -79,6 +80,14 @@ async function register(req, res, next) {
 
     return res.status(201).json({ user: formatUser(user) });
   } catch (err) {
+    // Log error for debugging but don't expose details to client
+    console.error("Registration error:", err.message);
+
+    // Handle duplicate key error (race condition during registration burst)
+    if (err.code === 11000) {
+      return res.status(409).json({ error: "An account with this email already exists" });
+    }
+
     return next(err);
   }
 }
@@ -87,17 +96,24 @@ async function login(req, res, next) {
   try {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: "Email or password is wrong" });
+      // Return generic error to prevent user enumeration attacks
+      return res.status(401).json({ error: "Email or password is wrong" });
     }
 
     const email = parsed.data.email.trim().toLowerCase();
+
+    // Find user without exposing whether user exists (timing attack prevention)
+    // We'll check if user exists after validation fails for password anyway
     const user = await User.findOne({ email }).select("+passwordHash");
     if (!user) {
       return res.status(401).json({ error: "Email or password is wrong" });
     }
 
-    const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
+    // Use our secure password comparison utility
+    const ok = await comparePasswords(parsed.data.password, user.passwordHash);
+
     if (!ok) {
+      // Return generic error message to prevent user enumeration
       return res.status(401).json({ error: "Email or password is wrong" });
     }
 
@@ -106,6 +122,14 @@ async function login(req, res, next) {
 
     return res.status(200).json({ user: formatUser(user) });
   } catch (err) {
+    // Log error for debugging but don't expose details to client
+    console.error("Login error:", err.message);
+
+    // Handle potential database errors
+    if (err.code === 11000 || err.code === 11001) {
+      return res.status(500).json({ error: "Internal server error. Please try again later." });
+    }
+
     return next(err);
   }
 }

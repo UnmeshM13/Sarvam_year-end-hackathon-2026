@@ -1,32 +1,18 @@
-# Markdown documentation
-*.md
-
-# Dependencies
+# Node modules - should already be here but reconfirming
 node_modules/
 
-# Environment variables & secrets
+# Environment files - never commit real secrets
 .env
-.env.*
-!.env.example
+.env.local
 
-# Next.js / Frontend build outputs
-.next/
-out/
-dist/
-build/
+# Windows temporary files
+nul
+*.nul
 
-# Logs & runtime
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# OS & editor files
+# OS-specific files
 .DS_Store
 Thumbs.db
-.vscode/
-.idea/
 
-# Test & coverage
-coverage/
+# Log files
+*.log
+npm-debug.log*

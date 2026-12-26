@@ -133,6 +133,10 @@ export class ApiError extends Error {
   }
 }
 
+// Use NEXT_PUBLIC_API_URL environment variable for production builds,
+// fallback to localhost:4000 for local development
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/+$/, "");
+
 export async function apiFetch<T = unknown>(
   path: string,
   options: RequestInit = {}
@@ -144,7 +148,7 @@ export async function apiFetch<T = unknown>(
     headers["Content-Type"] = "application/json";
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(`${API_BASE_URL}${path}`, {
     ...options,
     headers,
     credentials: "include",

@@ -1,0 +1,12 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/history/page": "/history",
+  "/login/page": "/login",
+  "/onboarding/page": "/onboarding",
+  "/page": "/",
+  "/register/page": "/register",
+  "/scan/page": "/scan",
+  "/settings/page": "/settings",
+  "/workout/page": "/workout"
+}

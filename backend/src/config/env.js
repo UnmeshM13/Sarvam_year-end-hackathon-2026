@@ -39,6 +39,8 @@ const envSchema = z.object({
 function loadDotEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
   const content = fs.readFileSync(filePath, "utf8");
+  console.log(`[env] Reading .env file from: ${filePath}`);
+  // Split by newlines and process each line
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
@@ -46,14 +48,20 @@ function loadDotEnvFile(filePath) {
     if (eqIdx === -1) continue;
     const key = line.slice(0, eqIdx).trim();
     let value = line.slice(eqIdx + 1).trim();
+    // Remove surrounding quotes if present
     if (
       (value.startsWith('"') && value.endsWith('"')) ||
       (value.startsWith("'") && value.endsWith("'"))
     ) {
       value = value.slice(1, -1);
     }
+    console.log(`[env] Parsed: ${key}=${value}`);
+    // Only set if not already set in process.env
     if (process.env[key] === undefined) {
       process.env[key] = value;
+      console.log(`[env] loaded ${key} from .env file`);
+    } else {
+      console.log(`[env] skipping ${key} - already set to "${process.env[key].substring(0, 20)}..."`);
     }
   }
 }
