@@ -337,6 +337,15 @@ export default function WorkoutPage() {
         return;
       }
 
+      if (intent.intent === "report_discomfort" && intent.safety) {
+        const msg =
+          intent.safety.message ||
+          "Mild discomfort noted. We will suggest gentler alternatives — stop immediately if it turns sharp.";
+        setNotice(msg);
+        await handleOpenSwaps(undefined, text);
+        return;
+      }
+
       if (intent.intent === "blocked_override") {
         setNotice(intent.message || "Safety stops cannot be lifted by voice command.");
         return;
@@ -398,6 +407,13 @@ export default function WorkoutPage() {
 
       setNotice(`Heard "${text}". Please confirm or type weight & reps below.`);
     } catch {
+      if (localSafety.severity === "modify") {
+        setNotice(
+          localSafety.message ||
+            "Mild discomfort noted. Avoid or lighten exercises stressing that area — stop immediately if it turns sharp."
+        );
+        return;
+      }
       setNotice("Voice intent service offline. Use manual set logging below.");
     }
   }
@@ -485,7 +501,7 @@ export default function WorkoutPage() {
     }
   }
 
-  async function handleOpenSwaps(busyEq?: string) {
+  async function handleOpenSwaps(busyEq?: string, painNote?: string) {
     if (!currentExercise || !workout) return;
     try {
       const res = await apiFetch<{ swaps: SwapOption[]; safety: SafetyResult }>(
@@ -495,6 +511,7 @@ export default function WorkoutPage() {
           body: JSON.stringify({
             exerciseId: currentExercise.exerciseId,
             unavailableEquipment: busyEq ? [busyEq] : undefined,
+            painNote: painNote || undefined,
           }),
         }
       );

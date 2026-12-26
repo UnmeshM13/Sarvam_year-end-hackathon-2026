@@ -74,11 +74,13 @@ export function createSquatState(): SquatCounterState {
 export function computeKneeAngle(
   hip: PoseLandmark,
   knee: PoseLandmark,
-  ankle: PoseLandmark
+  ankle: PoseLandmark,
+  aspectRatio = 1
 ): number {
-  const v1x = hip.x - knee.x;
+  const safeAspect = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
+  const v1x = (hip.x - knee.x) * safeAspect;
   const v1y = hip.y - knee.y;
-  const v2x = ankle.x - knee.x;
+  const v2x = (ankle.x - knee.x) * safeAspect;
   const v2y = ankle.y - knee.y;
   const mag1 = Math.hypot(v1x, v1y);
   const mag2 = Math.hypot(v2x, v2y);
@@ -89,12 +91,15 @@ export function computeKneeAngle(
 
 /**
  * Angle of torso from vertical (0° = upright, 90° = horizontal).
+ * Scales horizontal delta by video aspect ratio (width / height).
  */
 export function computeTorsoLeanAngle(
   shoulder: PoseLandmark,
-  hip: PoseLandmark
+  hip: PoseLandmark,
+  aspectRatio = 1
 ): number {
-  const dx = Math.abs(shoulder.x - hip.x);
+  const safeAspect = Number.isFinite(aspectRatio) && aspectRatio > 0 ? aspectRatio : 1;
+  const dx = Math.abs(shoulder.x - hip.x) * safeAspect;
   const dy = Math.abs(hip.y - shoulder.y);
   if (dy === 0 && dx === 0) return 0;
   return (Math.atan2(dx, dy) * 180) / Math.PI;
@@ -111,7 +116,8 @@ function sideVisibility(landmarks: PoseLandmark[], indices: number[]): number {
  */
 export function processPoseLandmarks(
   prev: SquatCounterState,
-  landmarks: PoseLandmark[] | null | undefined
+  landmarks: PoseLandmark[] | null | undefined,
+  aspectRatio = 1
 ): SquatCounterState {
   if (!landmarks) {
     return {
@@ -156,12 +162,12 @@ export function processPoseLandmarks(
   const knee = landmarks[useLeft ? POSE_IDX.LEFT_KNEE : POSE_IDX.RIGHT_KNEE];
   const ankle = landmarks[useLeft ? POSE_IDX.LEFT_ANKLE : POSE_IDX.RIGHT_ANKLE];
   const shoulder = landmarks[useLeft ? POSE_IDX.LEFT_SHOULDER : POSE_IDX.RIGHT_SHOULDER];
-  const angle = Math.round(computeKneeAngle(hip, knee, ankle));
+  const angle = Math.round(computeKneeAngle(hip, knee, ankle, aspectRatio));
 
   const shoulderVis = shoulder?.visibility ?? 0;
   const torsoAngle =
     shoulder && shoulderVis >= SQUAT_THRESHOLDS.minVisibility
-      ? Math.round(computeTorsoLeanAngle(shoulder, hip))
+      ? Math.round(computeTorsoLeanAngle(shoulder, hip, aspectRatio))
       : null;
 
   let { count, phase, reachedBottom, reachedPartial } = prev;

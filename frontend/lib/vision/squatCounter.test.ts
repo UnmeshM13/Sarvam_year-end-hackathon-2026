@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { createSquatState, processPoseLandmarks, type PoseLandmark } from "./squatCounter";
+import {
+  createSquatState,
+  processPoseLandmarks,
+  computeKneeAngle,
+  computeTorsoLeanAngle,
+  type PoseLandmark,
+} from "./squatCounter";
 
 function makePoseWithKneeAngle(
   bend: "standing" | "partial" | "bottom",
@@ -84,5 +90,34 @@ describe("Squat counter & live posture coaching (Test 19)", () => {
     expect(s.visible).toBe(false);
     expect(s.warning).toBeTruthy();
     expect(s.count).toBe(0);
+  });
+
+  it("accounts for video aspect ratio when computing knee and torso angles", () => {
+    // 16:9 landscape frame: a 45° diagonal in real pixels has dx_px == dy_px
+    // so in normalized coords dx = dy / (16/9).
+    const aspect16x9 = 16 / 9;
+    const knee = { x: 0.5, y: 0.6, visibility: 0.95 };
+    const ankle = { x: 0.5, y: 0.9, visibility: 0.95 }; // straight vertical shin (dy = 0.3)
+    const hip45 = {
+      x: knee.x - 0.3 / aspect16x9, // real dx = 0.3 == dy = 0.3 -> 45° from vertical
+      y: knee.y - 0.3,
+      visibility: 0.95,
+    };
+
+    // With aspect ratio correction, angle between hip->knee (45° from vertical) and ankle->knee (vertical) is 135°.
+    expect(Math.round(computeKneeAngle(hip45, knee, ankle, aspect16x9))).toBe(135);
+    // Without aspect ratio correction, it would be skewed (~148°).
+    expect(Math.round(computeKneeAngle(hip45, knee, ankle, 1))).not.toBe(135);
+
+    // Torso lean of true 45° on 9:16 portrait video
+    const aspect9x16 = 9 / 16;
+    const hip = { x: 0.5, y: 0.6, visibility: 0.95 };
+    const shoulder45 = {
+      x: hip.x + 0.2 / aspect9x16,
+      y: hip.y - 0.2,
+      visibility: 0.95,
+    };
+    expect(Math.round(computeTorsoLeanAngle(shoulder45, hip, aspect9x16))).toBe(45);
+    expect(Math.round(computeTorsoLeanAngle(shoulder45, hip, 1))).not.toBe(45);
   });
 });

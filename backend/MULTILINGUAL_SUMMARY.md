@@ -114,7 +114,7 @@ userProfile.language = normalizeLanguageCode(userProfile.language);
 The implementation works seamlessly with existing Sarvam configurations in `.env`:
 
 ```env
-SARVAM_API_KEY=sk_y6c5geir_h43mL2FyYkX9lIEo651reNux
+SARVAM_API_KEY=your-sarvam-api-key
 SARVAM_STT_MODEL=saaras:v4          # Supports 22 Indian languages + English
 SARVAM_TTS_MODEL=bulbul:v4-flash     # Supports 11 Indian languages
 SARVAM_TTS_VOICE=simran_en_customer  # Current default voice

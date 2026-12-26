@@ -315,7 +315,11 @@ export default function ScanPage() {
             console.log("[CV] No landmarks detected in frame");
           }
 
-          const nextState = processPoseLandmarks(stateRef.current, landmarks);
+          const aspectRatio =
+            video.videoWidth > 0 && video.videoHeight > 0
+              ? video.videoWidth / video.videoHeight
+              : 1;
+          const nextState = processPoseLandmarks(stateRef.current, landmarks, aspectRatio);
           const repJustFinished = nextState.count > stateRef.current.count;
           stateRef.current = nextState;
           setSquatState(nextState);
