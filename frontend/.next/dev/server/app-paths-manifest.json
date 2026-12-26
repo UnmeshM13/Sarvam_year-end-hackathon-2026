@@ -1,8 +1,0 @@
-{
-  "/history/page": "app/history/page.js",
-  "/login/page": "app/login/page.js",
-  "/page": "app/page.js",
-  "/scan/page": "app/scan/page.js",
-  "/settings/page": "app/settings/page.js",
-  "/workout/page": "app/workout/page.js"
-}
