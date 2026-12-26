@@ -131,6 +131,20 @@ function loadConfig(envSource = process.env, { loadFile = true } = {}) {
   );
   const frontendOrigin = allowedOrigins[0];
 
+  // Optional per-language TTS voice overrides from env (e.g. SARVAM_TTS_VOICE_HI_IN),
+  // falling back to SARVAM_TTS_VOICE so no voice ID is hardcoded in source.
+  const ttsVoicesByLang = {};
+  for (const [key, val] of Object.entries(envSource || {})) {
+    if (key.startsWith("SARVAM_TTS_VOICE_") && typeof val === "string" && val.trim()) {
+      const rawLang = key.slice("SARVAM_TTS_VOICE_".length).replace(/_/g, "-");
+      const [langPart, regionPart] = rawLang.split("-");
+      const langKey = regionPart
+        ? `${langPart.toLowerCase()}-${regionPart.toUpperCase()}`
+        : rawLang.toLowerCase();
+      ttsVoicesByLang[langKey] = val.trim();
+    }
+  }
+
   return Object.freeze({
     nodeEnv: data.NODE_ENV,
     isProd: data.NODE_ENV === "production",
@@ -149,6 +163,7 @@ function loadConfig(envSource = process.env, { loadFile = true } = {}) {
       decisionModel: data.SARVAM_DECISION_MODEL,
       ttsModel: data.SARVAM_TTS_MODEL,
       ttsVoice: data.SARVAM_TTS_VOICE,
+      ttsVoicesByLang: Object.freeze(ttsVoicesByLang),
       ttsClipModel: data.SARVAM_TTS_CLIP_MODEL,
       ttsClipVoice: data.SARVAM_TTS_CLIP_VOICE,
       visionModel: data.SARVAM_VISION_MODEL,

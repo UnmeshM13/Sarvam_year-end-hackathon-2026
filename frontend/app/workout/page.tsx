@@ -16,10 +16,12 @@ import {
   ApiError,
   type PlanExercise,
   type SetLogItem,
+  type UserData,
   type WorkoutRecord,
 } from "@/lib/api";
 import { checkSafety, type SafetyResult } from "@/lib/safety/rules";
 import { loadLocalActiveWorkout, saveLocalActiveWorkout } from "@/lib/offline/storage";
+import { getLanguageOption, getReviewedSafetyCopy } from "@/lib/languages";
 
 interface PendingSet {
   exerciseId: string;
@@ -94,6 +96,7 @@ export default function WorkoutPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [safetyStop, setSafetyStop] = useState<SafetyResult | null>(null);
   const [restEndsAt, setRestEndsAt] = useState<string | null>(null);
+  const [userLanguage, setUserLanguage] = useState<string>("hinglish");
   const [loading, setLoading] = useState(true);
 
   function restorePosition(w: WorkoutRecord) {
@@ -124,6 +127,14 @@ export default function WorkoutPage() {
       restorePosition(local);
       setLoading(false);
     }
+
+    apiFetch<{ user: UserData }>("/api/me")
+      .then((res) => {
+        if (res.user?.profile?.language) {
+          setUserLanguage(res.user.profile.language);
+        }
+      })
+      .catch(() => {});
 
     apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
       .then((res) => {
@@ -329,11 +340,18 @@ export default function WorkoutPage() {
         safety?: SafetyResult;
       }>("/api/intent", {
         method: "POST",
-        body: JSON.stringify({ transcript: text }),
+        body: JSON.stringify({ transcript: text, language: userLanguage }),
       });
 
       if (intent.intent === "safety_stop" && intent.safety) {
         await triggerSafetyStop(intent.safety);
+        return;
+      }
+
+      if (intent.intent === "voice_safety_unavailable") {
+        setNotice(
+          intent.message || getReviewedSafetyCopy(userLanguage).voiceSafetyUnavailable
+        );
         return;
       }
 
@@ -840,6 +858,11 @@ export default function WorkoutPage() {
 
           <div className="border-t border-[#2C323D] pt-3 space-y-2">
             <p className="text-[14px] text-[#A7B0BE]">Voice or quick command</p>
+            {!getLanguageOption(userLanguage).voiceSafetyVerified ? (
+              <Alert variant="warning">
+                {getReviewedSafetyCopy(userLanguage).voiceSafetyUnavailable}
+              </Alert>
+            ) : null}
             <div className="flex gap-2">
               <input
                 type="text"
@@ -848,11 +871,31 @@ export default function WorkoutPage() {
                 placeholder='e.g. "Bench 40 kilo 10 reps" or "Bench is busy"'
                 className="flex-1 min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[14px]"
               />
-              <MicButton
-                label="Mic"
-                onTranscript={(t) => handleCommandText(t)}
-                onFallbackMessage={(m) => setNotice(m)}
-              />
+              {getLanguageOption(userLanguage).voiceSafetyVerified ? (
+                <MicButton
+                  label="Mic"
+                  languageCode={getLanguageOption(userLanguage).sttCode}
+                  onTranscript={(t) => handleCommandText(t)}
+                  onFallbackMessage={(m) => setNotice(m)}
+                />
+              ) : (
+                <Button
+                  variant="danger"
+                  onClick={() =>
+                    triggerSafetyStop({
+                      severity: "stop",
+                      reason: "Manual safety stop",
+                      matchedRule: "manual",
+                      affectedAreas: [],
+                      hideCalories: false,
+                      seekMedicalHelp: true,
+                      message: getReviewedSafetyCopy(userLanguage).stopBody,
+                    })
+                  }
+                >
+                  Stop
+                </Button>
+              )}
             </div>
             <Button
               variant="secondary"

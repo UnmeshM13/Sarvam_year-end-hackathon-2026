@@ -6,6 +6,7 @@ import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { BottomNav } from "@/components/BottomNav";
 import { apiFetch, EQUIPMENT_OPTIONS, type WorkoutRecord } from "@/lib/api";
+import { getLanguageOption, getReviewedSafetyCopy } from "@/lib/languages";
 import { PoseCameraController } from "@/lib/vision/camera";
 import { createEngineState } from "@/lib/vision/engine";
 import {
@@ -66,6 +67,8 @@ export default function ScanPage() {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [voiceCoach, setVoiceCoach] = useState(true);
   const voiceCoachRef = useRef(true);
+  const [userLanguage, setUserLanguage] = useState("hinglish");
+  const userLanguageRef = useRef("hinglish");
   const lastSpokenAtRef = useRef(0);
   const lastSpokenCueRef = useRef("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -73,6 +76,10 @@ export default function ScanPage() {
   useEffect(() => {
     voiceCoachRef.current = voiceCoach;
   }, [voiceCoach]);
+
+  useEffect(() => {
+    userLanguageRef.current = userLanguage;
+  }, [userLanguage]);
 
   useEffect(() => {
     autoDetectRef.current = autoDetect;
@@ -85,6 +92,8 @@ export default function ScanPage() {
 
   async function speakCoachCue(text: string, cueId: string) {
     if (!voiceCoachRef.current) return;
+    const langOpt = getLanguageOption(userLanguageRef.current);
+    if (!langOpt.bulbulSupported || !langOpt.ttsCode) return;
     const now = Date.now();
     if (now - lastSpokenAtRef.current < 4500) return;
     if (cueId === lastSpokenCueRef.current && now - lastSpokenAtRef.current < 9000) return;
@@ -96,7 +105,7 @@ export default function ScanPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ text, languageCode: "en-IN" }),
+        body: JSON.stringify({ text, languageCode: langOpt.ttsCode }),
       });
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
@@ -115,10 +124,13 @@ export default function ScanPage() {
 
   // Load user equipment and default to the active workout's planned exercise
   useEffect(() => {
-    apiFetch<{ user: { profile?: { equipment?: string[] } } }>("/api/me")
+    apiFetch<{ user: { profile?: { equipment?: string[]; language?: string } } }>("/api/me")
       .then((res) => {
         if (res.user?.profile?.equipment) {
           setSelectedEq(res.user.profile.equipment);
+        }
+        if (res.user?.profile?.language) {
+          setUserLanguage(res.user.profile.language);
         }
       })
       .catch(() => {});
@@ -545,18 +557,29 @@ export default function ScanPage() {
                     {engineState.cue.message}
                   </p>
                   <p className="text-[12px] text-[#A7B0BE]">{engineState.cue.hinglish}</p>
+                  {!getLanguageOption(userLanguage).bulbulSupported ? (
+                    <p className="text-[11px] text-[#A7B0BE]">
+                      {getReviewedSafetyCopy(userLanguage).textOnlyTts}
+                    </p>
+                  ) : null}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setVoiceCoach((v) => !v)}
-                  className={`shrink-0 rounded-[10px] border px-2.5 py-2 text-[12px] font-semibold min-h-[40px] ${
-                    voiceCoach
-                      ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                      : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
-                  }`}
-                >
-                  {voiceCoach ? "Voice ON" : "Voice OFF"}
-                </button>
+                {getLanguageOption(userLanguage).bulbulSupported ? (
+                  <button
+                    type="button"
+                    onClick={() => setVoiceCoach((v) => !v)}
+                    className={`shrink-0 rounded-[10px] border px-2.5 py-2 text-[12px] font-semibold min-h-[40px] ${
+                      voiceCoach
+                        ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
+                        : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+                    }`}
+                  >
+                    {voiceCoach ? "Voice ON" : "Voice OFF"}
+                  </button>
+                ) : (
+                  <span className="shrink-0 rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-2.5 py-2 text-[12px] font-semibold text-[#A7B0BE]">
+                    Text only
+                  </span>
+                )}
               </div>
 
               {engineState.warning ? (

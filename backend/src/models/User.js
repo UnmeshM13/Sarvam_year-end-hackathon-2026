@@ -1,24 +1,6 @@
 const mongoose = require("mongoose");
 const bcrypt = require("bcrypt");
-
-// Supported languages: legacy short codes + Sarvam STT/TTS BCP-47 regional codes
-const SUPPORTED_LANGUAGES = [
-  "en",
-  "hi",
-  "hinglish",
-  "auto",
-  "en-IN",
-  "hi-IN",
-  "bn-IN",
-  "gu-IN",
-  "kn-IN",
-  "ml-IN",
-  "mr-IN",
-  "od-IN",
-  "pa-IN",
-  "ta-IN",
-  "te-IN",
-];
+const { ALL_PROFILE_LANGUAGE_CODES } = require("../utils/language");
 
 const profileSchema = new mongoose.Schema(
   {
@@ -30,7 +12,7 @@ const profileSchema = new mongoose.Schema(
     },
     language: {
       type: String,
-      enum: SUPPORTED_LANGUAGES,
+      enum: ALL_PROFILE_LANGUAGE_CODES,
       default: "hinglish",
     },
     preferredVoice: {

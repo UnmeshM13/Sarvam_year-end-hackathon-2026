@@ -1,0 +1,43 @@
+import { describe, it, expect } from "vitest";
+import {
+  LANGUAGE_OPTIONS,
+  getLanguageOption,
+  isBulbulSupported,
+  isVoiceSafetyVerified,
+  getReviewedSafetyCopy,
+} from "./languages";
+
+describe("Phase 4: Languages & voice safety gating", () => {
+  it("includes all 23 Saaras v4 BCP-47 languages and exactly 11 Bulbul v4 languages", () => {
+    const bcp47 = LANGUAGE_OPTIONS.filter((l) => l.code.endsWith("-IN"));
+    expect(bcp47.length).toBe(23);
+    const bulbulCodes = new Set(
+      LANGUAGE_OPTIONS.filter((l) => l.bulbulSupported).map((l) => l.ttsCode)
+    );
+    expect(bulbulCodes.size).toBe(11);
+  });
+
+  it("enables voice safety commands ONLY for tested languages (EN, HI, Hinglish)", () => {
+    expect(isVoiceSafetyVerified("en")).toBe(true);
+    expect(isVoiceSafetyVerified("en-IN")).toBe(true);
+    expect(isVoiceSafetyVerified("hi")).toBe(true);
+    expect(isVoiceSafetyVerified("hi-IN")).toBe(true);
+    expect(isVoiceSafetyVerified("hinglish")).toBe(true);
+
+    expect(isVoiceSafetyVerified("ta-IN")).toBe(false);
+    expect(isVoiceSafetyVerified("as-IN")).toBe(false);
+    expect(isVoiceSafetyVerified("auto")).toBe(false);
+  });
+
+  it("marks non-Bulbul languages as text-only (no TTS)", () => {
+    expect(isBulbulSupported("ta-IN")).toBe(true);
+    expect(isBulbulSupported("as-IN")).toBe(false);
+    expect(getLanguageOption("ur-IN").ttsCode).toBeNull();
+  });
+
+  it("returns fixed reviewed safety copy", () => {
+    expect(getReviewedSafetyCopy("hi-IN").stopTitle).toMatch(/व्यायाम बंद/);
+    expect(getReviewedSafetyCopy("en-IN").stopTitle).toMatch(/Stop Exercising/);
+    expect(getReviewedSafetyCopy("ta-IN").voiceSafetyUnavailable).toMatch(/Stop button/i);
+  });
+});

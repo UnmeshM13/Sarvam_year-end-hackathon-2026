@@ -124,7 +124,8 @@ async function analyzeEquipmentImage({ buffer, mimeType }) {
 async function synthesizeSpeech({ text, languageCode = "en-IN", useClipModel = false }) {
   const { sarvam } = getConfig();
   const model = useClipModel ? sarvam.ttsClipModel : sarvam.ttsModel;
-  const speaker = useClipModel ? sarvam.ttsClipVoice : sarvam.ttsVoice;
+  const langVoice = sarvam.ttsVoicesByLang && sarvam.ttsVoicesByLang[languageCode];
+  const speaker = useClipModel ? sarvam.ttsClipVoice : (langVoice || sarvam.ttsVoice);
 
   return sarvamFetch("/text-to-speech", {
     method: "POST",

@@ -6,6 +6,7 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { apiFetch, EQUIPMENT_OPTIONS, ApiError } from "@/lib/api";
+import { LANGUAGE_OPTIONS, getLanguageOption } from "@/lib/languages";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -137,10 +138,18 @@ export default function OnboardingPage() {
                 onChange={(e) => setLanguage(e.target.value)}
                 className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
               >
-                <option value="hinglish">Hinglish</option>
-                <option value="hi">Hindi (हिन्दी)</option>
-                <option value="en">English</option>
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                    {opt.voiceSafetyVerified ? " (Voice + Safety)" : opt.bulbulSupported ? " (Speak + Text)" : " (Text only)"}
+                  </option>
+                ))}
               </select>
+              {!getLanguageOption(language).voiceSafetyVerified ? (
+                <span className="block text-[12px] text-[#A7B0BE]">
+                  Voice commands are disabled until pain/stop phrases are tested for this language. You can always type or tap the Stop button.
+                </span>
+              ) : null}
             </label>
 
             <label className="block space-y-1.5">

@@ -5,6 +5,7 @@ import { Button } from "./Button";
 
 interface MicButtonProps {
   label?: string;
+  languageCode?: string;
   disabled?: boolean;
   onTranscript: (transcript: string) => void;
   onFallbackMessage?: (msg: string) => void;
@@ -73,6 +74,7 @@ async function normalizeToUploadAudio(blob: Blob): Promise<{ file: Blob; filenam
 
 export function MicButton({
   label = "Speak",
+  languageCode,
   disabled = false,
   onTranscript,
   onFallbackMessage,
@@ -129,6 +131,9 @@ export function MicButton({
           const { file, filename } = await normalizeToUploadAudio(rawBlob);
           const form = new FormData();
           form.append("audio", file, filename);
+          if (languageCode) {
+            form.append("languageCode", languageCode);
+          }
           const res = await fetch("/api/stt", {
             method: "POST",
             body: form,

@@ -141,9 +141,12 @@ npx next build
 
 ## Known Limits & Untested Items
 
+- **MediaPipe pose tracking:** Supports `auto_count`, `timed_hold`, and `manual_only` across all 38 exercises (`frontend/lib/vision/exerciseRegistry.ts`). Exercises with occluded/noisy single-camera joints remain `manual_only` rather than faking counts.
 - **Rep counting accuracy** has **not** been validated on recorded videos of 3 people yet (target: within 1 in 20 reps).
-- **MediaPipe pose tracking** currently covers squats only in `/scan`; other movements and universal camera engine are not yet migrated.
-- **Languages:** Only English, Hindi, and Hinglish safety/intent phrases are tested. Other Saaras v4 / Bulbul languages are not yet covered with reviewed translations or tested safety phrases.
+- **Languages (Saaras v4 & Bulbul v4):**
+  - Listen (`saaras:v4`): all **23** Saaras v4 languages (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`, `as-IN`, `ur-IN`, `ne-IN`, `kok-IN`, `ks-IN`, `sd-IN`, `sa-IN`, `sat-IN`, `mni-IN`, `brx-IN`, `mai-IN`, `doi-IN`) + `auto` (`unknown`).
+  - Speak (`bulbul:v4-flash`): only the **11** Bulbul-supported languages (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`), using `SARVAM_TTS_VOICE` or optional `SARVAM_TTS_VOICE_<LANG>` env overrides; the other 12 languages display on-screen text only.
+  - **Voice commands & safety gating:** Only English (`en`/`en-IN`), Hindi (`hi`/`hi-IN`), and Hinglish have tested pain/stop phrases on both frontend and backend. All other languages disable voice commands, show a "voice safety unavailable" notice, and keep a visible **Stop** button on screen.
 - **`sarvam-prism` (`/v2/systemone`)** payload shape has not been verified live; offline keyword rules remain the primary safety guard.
 - **Offline sync queue:** Active workout snapshot is stored locally, but a full IndexedDB event queue + service worker + `POST /api/sync` are not implemented yet.
 - **Trainer review:** Progression defaults (`2.5 kg` step, `RIR >= 2`, `10%` deload) should be reviewed by a qualified trainer.

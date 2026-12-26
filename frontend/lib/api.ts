@@ -1,7 +1,7 @@
 export interface UserProfile {
   isAdult: boolean;
   goal: "strength" | "muscle" | "fat_loss" | "fitness" | "general";
-  language: "en" | "hi" | "hinglish";
+  language: string;
   dietPref: "veg" | "non_veg" | "eggetarian" | "vegan" | "any";
   equipment: string[];
   hideCalories: boolean;

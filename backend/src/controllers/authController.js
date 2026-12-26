@@ -4,6 +4,7 @@ const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
 const { hashPassword, comparePasswords } = require("../utils/passwordValidator");
+const { ALL_PROFILE_LANGUAGE_CODES } = require("../utils/language");
 
 const registerSchema = z.object({
   email: z.string().email().max(254),
@@ -18,7 +19,7 @@ const loginSchema = z.object({
 const profileUpdateSchema = z.object({
   isAdult: z.boolean().optional(),
   goal: z.enum(["strength", "muscle", "fat_loss", "fitness", "general"]).optional(),
-  language: z.enum(["en", "hi", "hinglish"]).optional(),
+  language: z.enum(ALL_PROFILE_LANGUAGE_CODES).optional(),
   dietPref: z.enum(["veg", "non_veg", "eggetarian", "vegan", "any"]).optional(),
   equipment: z
     .array(z.string().trim().toLowerCase().min(1).max(40))

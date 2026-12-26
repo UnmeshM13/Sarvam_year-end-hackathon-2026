@@ -11,6 +11,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { apiFetch, ApiError, type UserData, type WorkoutPlan, type WorkoutRecord } from "@/lib/api";
 import { checkSafety, type SafetyResult } from "@/lib/safety/rules";
 import { saveLocalActiveWorkout, loadLocalActiveWorkout } from "@/lib/offline/storage";
+import { getLanguageOption, getReviewedSafetyCopy } from "@/lib/languages";
 
 const TIME_OPTIONS = [10, 20, 30, 45, 60];
 
@@ -236,12 +237,38 @@ export default function TodayPage() {
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[16px] font-semibold">Any pain or discomfort today?</p>
-          <MicButton
-            label="Speak"
-            onTranscript={(t) => handlePainTextChange(t)}
-            onFallbackMessage={(m) => setNotice(m)}
-          />
+          {getLanguageOption(user?.profile?.language).voiceSafetyVerified ? (
+            <MicButton
+              label="Speak"
+              languageCode={getLanguageOption(user?.profile?.language).sttCode}
+              onTranscript={(t) => handlePainTextChange(t)}
+              onFallbackMessage={(m) => setNotice(m)}
+            />
+          ) : (
+            <Button
+              variant="danger"
+              className="text-[13px] px-3"
+              onClick={() =>
+                setSafetyStop({
+                  severity: "stop",
+                  reason: "Manual safety stop",
+                  matchedRule: "manual",
+                  affectedAreas: [],
+                  hideCalories: false,
+                  seekMedicalHelp: true,
+                  message: getReviewedSafetyCopy(user?.profile?.language).stopBody,
+                })
+              }
+            >
+              Stop
+            </Button>
+          )}
         </div>
+        {!getLanguageOption(user?.profile?.language).voiceSafetyVerified ? (
+          <Alert variant="warning">
+            {getReviewedSafetyCopy(user?.profile?.language).voiceSafetyUnavailable}
+          </Alert>
+        ) : null}
         <input
           type="text"
           value={painNote}
