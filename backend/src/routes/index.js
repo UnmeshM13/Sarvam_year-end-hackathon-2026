@@ -77,6 +77,7 @@ router.post(
   voiceController.handleStt
 );
 router.post("/intent", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleIntent);
+router.post("/tts", requireAuth, requireRole("user", "admin"), aiLimiter, voiceController.handleTts);
 
 // Equipment scan enabled for photo-based equipment detection
 router.post(

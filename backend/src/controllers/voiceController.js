@@ -202,4 +202,5 @@ module.exports = {
   handleStt,
   handleIntent,
   handleExplain,
+  handleTts,
 };
