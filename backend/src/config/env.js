@@ -16,31 +16,77 @@ const REQUIRED_MODEL_VARS = [
   "SARVAM_VISION_MODEL",
 ];
 
-const envSchema = z.object({
-  SARVAM_API_KEY: z.string().min(1),
-  SARVAM_BASE_URL: z.string().url(),
-  SARVAM_STT_MODEL: z.string().min(1),
-  SARVAM_CHAT_MODEL: z.string().min(1),
-  SARVAM_INTENT_MODEL: z.string().min(1),
-  SARVAM_DECISION_MODEL: z.string().min(1),
-  SARVAM_TTS_MODEL: z.string().min(1),
-  SARVAM_TTS_VOICE: z.string().min(1),
-  SARVAM_TTS_CLIP_MODEL: z.string().min(1),
-  SARVAM_TTS_CLIP_VOICE: z.string().min(1),
-  SARVAM_VISION_MODEL: z.string().min(1),
-  MONGODB_URI: z.string().min(1),
-  JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
-  JWT_EXPIRES_IN: z.string().min(1),
-  FRONTEND_ORIGIN: z.string().url(),
-  PORT: z.coerce.number().int().min(1).max(65535),
-  NODE_ENV: z.enum(["development", "test", "production"]).optional().default("development"),
-});
+function parseOriginList(raw) {
+  return String(raw || "")
+    .split(",")
+    .map((entry) => entry.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+}
+
+const originEntrySchema = z.string().url();
+
+const envSchema = z
+  .object({
+    SARVAM_API_KEY: z.string().min(1),
+    SARVAM_BASE_URL: z.string().url(),
+    SARVAM_STT_MODEL: z.string().min(1),
+    SARVAM_CHAT_MODEL: z.string().min(1),
+    SARVAM_INTENT_MODEL: z.string().min(1),
+    SARVAM_DECISION_MODEL: z.string().min(1),
+    SARVAM_TTS_MODEL: z.string().min(1),
+    SARVAM_TTS_VOICE: z.string().min(1),
+    SARVAM_TTS_CLIP_MODEL: z.string().min(1),
+    SARVAM_TTS_CLIP_VOICE: z.string().min(1),
+    SARVAM_VISION_MODEL: z.string().min(1),
+    MONGODB_URI: z.string().min(1),
+    JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters"),
+    JWT_EXPIRES_IN: z.string().min(1),
+    FRONTEND_ORIGIN: z.string().optional(),
+    FRONTEND_URL: z.string().optional(),
+    PORT: z.coerce.number().int().min(1).max(65535),
+    NODE_ENV: z.enum(["development", "test", "production"]).optional().default("development"),
+  })
+  .superRefine((data, ctx) => {
+    const rawOrigin = data.FRONTEND_ORIGIN || data.FRONTEND_URL;
+    if (!rawOrigin || !rawOrigin.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["FRONTEND_ORIGIN"],
+        message: "FRONTEND_ORIGIN (or FRONTEND_URL) is required",
+      });
+      return;
+    }
+    const list = parseOriginList(rawOrigin);
+    if (list.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["FRONTEND_ORIGIN"],
+        message: "At least one valid frontend origin URL is required",
+      });
+      return;
+    }
+    for (const origin of list) {
+      if (origin === "*") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["FRONTEND_ORIGIN"],
+          message: "Wildcard '*' origin is not allowed with credentials",
+        });
+        continue;
+      }
+      if (!originEntrySchema.safeParse(origin).success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["FRONTEND_ORIGIN"],
+          message: `Invalid origin URL: ${origin}`,
+        });
+      }
+    }
+  });
 
 function loadDotEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
   const content = fs.readFileSync(filePath, "utf8");
-  console.log(`[env] Reading .env file from: ${filePath}`);
-  // Split by newlines and process each line
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
@@ -48,20 +94,16 @@ function loadDotEnvFile(filePath) {
     if (eqIdx === -1) continue;
     const key = line.slice(0, eqIdx).trim();
     let value = line.slice(eqIdx + 1).trim();
-    // Remove surrounding quotes if present
     if (
       (value.startsWith('"') && value.endsWith('"')) ||
       (value.startsWith("'") && value.endsWith("'"))
     ) {
       value = value.slice(1, -1);
     }
-    console.log(`[env] Parsed: ${key}=${value}`);
-    // Only set if not already set in process.env
+    // Never overwrite variables already provided by the host environment
+    // and never log secret values.
     if (process.env[key] === undefined) {
       process.env[key] = value;
-      console.log(`[env] loaded ${key} from .env file`);
-    } else {
-      console.log(`[env] skipping ${key} - already set to "${process.env[key].substring(0, 20)}..."`);
     }
   }
 }
@@ -79,11 +121,22 @@ function loadConfig(envSource = process.env, { loadFile = true } = {}) {
   }
 
   const data = parsed.data;
+  const allowedOrigins = Object.freeze(
+    Array.from(
+      new Set([
+        ...parseOriginList(data.FRONTEND_ORIGIN),
+        ...parseOriginList(data.FRONTEND_URL),
+      ])
+    )
+  );
+  const frontendOrigin = allowedOrigins[0];
+
   return Object.freeze({
     nodeEnv: data.NODE_ENV,
     isProd: data.NODE_ENV === "production",
     port: data.PORT,
-    frontendOrigin: data.FRONTEND_ORIGIN.replace(/\/+$/, ""),
+    frontendOrigin,
+    allowedOrigins,
     mongoUri: data.MONGODB_URI,
     jwtSecret: data.JWT_SECRET,
     jwtExpiresIn: data.JWT_EXPIRES_IN,

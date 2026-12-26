@@ -2,6 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { authLimiter, aiLimiter } = require("../middleware/rateLimit");
+const { checkDbHealth } = require("../config/db");
 const authController = require("../controllers/authController");
 const exerciseController = require("../controllers/exerciseController");
 const safetyController = require("../controllers/safetyController");
@@ -29,8 +30,20 @@ const imageUpload = multer({
   },
 });
 
-router.get("/health", (_req, res) => {
-  res.status(200).json({ ok: true });
+router.get("/health", async (_req, res) => {
+  const db = await checkDbHealth();
+  if (db.connected) {
+    return res.status(200).json({
+      status: "ok",
+      server: "running",
+      database: db.status,
+    });
+  }
+  return res.status(503).json({
+    status: "error",
+    server: "running",
+    database: db.status,
+  });
 });
 
 // Auth routes

@@ -1,74 +1,111 @@
 const { loadConfig } = require("./config/env");
-const { connectDb } = require("./config/db");
+const { connectDb, disconnectDb } = require("./config/db");
 const { createApp } = require("./app");
 
-async function start() {
-  // Stops startup immediately if any required env/model variable is missing
-  const config = loadConfig();
+const SHUTDOWN_TIMEOUT_MS = 10000;
 
-  try {
-    await connectDb(config.mongoUri);
+function closeHttpServer(server) {
+  return new Promise((resolve, reject) => {
+    if (!server) return resolve();
 
-    const app = createApp();
-
-    // Listen on process.env.PORT for Render deployment, with fallback to config.port for local dev
-    const server = app.listen(process.env.PORT || config.port, "0.0.0.0", () => {
-      const portNumber = server.address().port;
-      console.log(`Gym Buddy backend listening on port ${portNumber}`);
-
-      if (config.isProd) {
-        console.log(`✓ Production mode enabled`);
-        console.log(`  Environment: ${config.nodeEnv}`);
-        console.log(`  CORS configured for: ${config.frontendOrigin}`);
-      } else {
-        console.log(`  Development mode - localhost:3000 allowed for camera/microphone APIs`);
-      }
-    });
-
-    // Graceful shutdown handler
-    const gracefulShutdown = (signal) => {
-      console.log(`\n${signal} received. Initializing graceful shutdown...`);
-
-      // Close database connection first
-      disconnectDb().then(() => {
-        console.log("MongoDB connection closed");
-
-        // Close server after a brief delay
-        setTimeout(() => {
-          server.close(() => {
-            process.exit(0);
-          });
-        }, 2000);
-      }).catch((err) => {
-        console.error("Error closing database:", err);
-        process.exit(1);
-      });
-    };
-
-    // Listen for shutdown signals
-    process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
-    process.on("SIGINT", () => gracefulShutdown("SIGINT"));
-
-  } catch (err) {
-    console.error("Startup failed:", err.message);
-    if (err.code === "ENV_CONFIG_ERROR") {
-      console.error("Missing environment variables - see .env.example for required variables");
+    // Stop idle keep-alive sockets immediately so shutdown does not stall waiting for browsers.
+    if (typeof server.closeIdleConnections === "function") {
+      server.closeIdleConnections();
     }
-    process.exit(1);
-  }
+
+    server.close((err) => {
+      if (err) return reject(err);
+      return resolve();
+    });
+  });
 }
 
-// Disconnect database on process termination if not already handled
-const disconnectDb = require("./config/db").disconnectDb;
+function registerGracefulShutdown(server) {
+  let isShuttingDown = false;
 
-start().catch((err) => {
-  console.error("Startup failed:", err.message);
-  if (err.code === "ENV_CONFIG_ERROR") {
-    console.error("\nRequired environment variables:");
-    const { REQUIRED_MODEL_VARS } = require("./config/env");
-    REQUIRED_MODEL_VARS.forEach((varName) => {
-      console.error(`  - ${varName}: ${process.env[varName] || "(not set)"}`.substring(0, 60));
-    });
+  const shutdown = async (signal) => {
+    if (isShuttingDown) {
+      return;
+    }
+    isShuttingDown = true;
+
+    console.log(`\n${signal} received.`);
+    console.log("Stopping HTTP server...");
+    console.log("Waiting for ongoing requests...");
+
+    const forceTimer = setTimeout(() => {
+      console.error("Graceful shutdown timed out. Forcing exit.");
+      if (typeof server.closeAllConnections === "function") {
+        server.closeAllConnections();
+      }
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceTimer.unref();
+
+    let exitCode = 0;
+    try {
+      await closeHttpServer(server);
+      console.log("Closing MongoDB connections...");
+      await disconnectDb();
+      console.log("MongoDB disconnected successfully.");
+      console.log("Application shutdown complete.");
+    } catch (err) {
+      exitCode = 1;
+      const safeName = err && err.name ? err.name : "Error";
+      console.error(`Error during graceful shutdown: ${safeName}`);
+    } finally {
+      clearTimeout(forceTimer);
+      process.exit(exitCode);
+    }
+  };
+
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
+
+async function start() {
+  // Stops startup immediately if any required env/model variable is missing.
+  const config = loadConfig();
+
+  await connectDb(config.mongoUri);
+
+  const app = createApp();
+  const listenPort = Number(process.env.PORT) || config.port;
+
+  const server = app.listen(listenPort, "0.0.0.0", () => {
+    const portNumber = server.address().port;
+    console.log(`Gym Buddy backend listening on port ${portNumber}`);
+    console.log(`Environment: ${config.nodeEnv}`);
+    console.log(`Allowed CORS origins: ${config.allowedOrigins.join(", ")}`);
+  });
+
+  server.on("error", async (err) => {
+    const safeCode = err && err.code ? ` (${err.code})` : "";
+    console.error(`HTTP server error${safeCode}`);
+    try {
+      await disconnectDb();
+    } catch {
+      // Best-effort cleanup on listen failure
+    }
     process.exit(1);
+  });
+
+  registerGracefulShutdown(server);
+}
+
+start().catch(async (err) => {
+  if (err && err.code === "ENV_CONFIG_ERROR") {
+    console.error("Startup failed:", err.message);
+    console.error("See backend/.env.example for required variables.");
+  } else {
+    const safeName = err && err.name ? err.name : "Error";
+    const safeCode = err && err.code ? ` (${err.code})` : "";
+    console.error(`Startup failed: ${safeName}${safeCode}`);
   }
+  try {
+    await disconnectDb();
+  } catch {
+    // Ignore cleanup errors during failed startup
+  }
+  process.exit(1);
 });
