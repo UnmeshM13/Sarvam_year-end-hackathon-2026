@@ -224,6 +224,9 @@ export default function DietPage() {
         <p className="text-[14px] text-[#A7B0BE]">
           Adults (18+) only. Code computes exact cost and protein from published Indian sources; Sarvam only explains the numbers.
         </p>
+        <Link href="/supplements" className="inline-block text-[13px] text-[#B8F34A] underline pt-1">
+          Read the Food-First Supplements Guide →
+        </Link>
       </header>
 
       {!isAdult ? (
