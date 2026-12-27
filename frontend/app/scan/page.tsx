@@ -576,6 +576,15 @@ export default function ScanPage() {
             <p className="text-[12px] text-[#A7B0BE]">{activeConfig.cameraTip}</p>
           </Card>
 
+          <Card className="space-y-1.5 bg-[#141820]">
+            <p className="text-[13px] font-semibold text-[#F5F7FA]">Camera setup tips</p>
+            <ul className="list-disc pl-5 text-[12px] text-[#A7B0BE] space-y-1">
+              <li>Prop phone 2–2.5 m away at hip or chest height so your whole body fits head-to-toe.</li>
+              <li>Face a bright light source; avoid standing in front of a bright window.</li>
+              <li>Use a side view for squats, hinges, push-ups, and planks; front view for curls and raises.</li>
+            </ul>
+          </Card>
+
           {suggestion ? (
             <Alert variant="warning" title={`Looks like ${suggestion.label}?`}>
               <p className="mb-2">{suggestion.reason}</p>

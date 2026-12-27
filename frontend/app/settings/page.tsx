@@ -123,6 +123,38 @@ export default function SettingsPage() {
       {message ? <Alert variant="success">{message}</Alert> : null}
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
+      {user?.isDemo ? (
+        <Card className="border-[#2C323D] space-y-2">
+          <p className="text-[14px] font-semibold text-[#B8F34A]">Demo account</p>
+          <p className="text-[13px] text-[#A7B0BE]">
+            Resets only this demo account back to default settings and sample Gym &amp; Home history. AI limit: 10 requests/min.
+          </p>
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={async () => {
+              setMessage(null);
+              setError(null);
+              try {
+                const res = await apiFetch<{ user: UserData }>("/api/auth/demo/reset", { method: "POST" });
+                setUser(res.user);
+                setMode(res.user.profile.mode === "home" ? "home" : "gym");
+                setGoal(res.user.profile.goal || "strength");
+                setLanguage(res.user.profile.language || "en");
+                setEquipment(res.user.profile.equipment || ["bodyweight"]);
+                setHomeEquipment(res.user.profile.homeEquipment || ["bodyweight"]);
+                saveLocalActiveWorkout(null);
+                setMessage("Demo account and sample history restored.");
+              } catch (err) {
+                setError(err instanceof ApiError ? err.message : "Could not reset demo right now.");
+              }
+            }}
+          >
+            Reset demo data
+          </Button>
+        </Card>
+      ) : null}
+
       <Card className="space-y-3">
         <label className="block space-y-1.5">
           <span className="text-[14px] text-[#A7B0BE]">Goal</span>

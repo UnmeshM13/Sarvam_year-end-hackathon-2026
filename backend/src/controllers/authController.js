@@ -5,6 +5,7 @@ const SetLog = require("../models/SetLog");
 const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
 const { hashPassword, comparePasswords } = require("../utils/passwordValidator");
 const { ALL_PROFILE_LANGUAGE_CODES } = require("../utils/language");
+const { ensureDemoUser, resetDemoUser } = require("../services/demoService");
 
 const registerSchema = z.object({
   email: z.string().email().max(254),
@@ -39,6 +40,7 @@ function formatUser(userDoc) {
     id: String(userDoc._id),
     email: userDoc.email,
     role: userDoc.role,
+    isDemo: Boolean(userDoc.isDemo),
     profile: userDoc.profile || {},
     createdAt: userDoc.createdAt,
   };
@@ -210,6 +212,33 @@ async function deleteMe(req, res, next) {
   }
 }
 
+async function demoLogin(_req, res, next) {
+  try {
+    const user = await ensureDemoUser();
+    const token = signToken(user);
+    setAuthCookie(res, token);
+    return res.status(200).json({ user: formatUser(user) });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function resetDemo(req, res, next) {
+  try {
+    const current = await User.findById(req.user.id);
+    if (!current || !current.isDemo) {
+      return res.status(403).json({ error: "Only the demo account can be reset here." });
+    }
+    const result = await resetDemoUser(current._id);
+    if (!result) {
+      return res.status(404).json({ error: "Demo account not found" });
+    }
+    return res.status(200).json({ ok: true, user: formatUser(result.user), seeded: result.seeded });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   register,
   login,
@@ -217,4 +246,6 @@ module.exports = {
   getMe,
   updateMe,
   deleteMe,
+  demoLogin,
+  resetDemo,
 };

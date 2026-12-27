@@ -64,6 +64,10 @@ const userSchema = new mongoose.Schema(
       default: "user",
       required: true,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+    },
     profile: {
       type: profileSchema,
       default: () => ({}),

@@ -271,7 +271,11 @@ export default function TodayPage() {
         router.push("/login");
         return;
       }
-      setNotice("Could not reach the server. Check your connection and try again.");
+      setNotice(
+        err instanceof ApiError && err.message
+          ? err.message
+          : "Could not reach the server. Check your connection and try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -326,6 +330,35 @@ export default function TodayPage() {
       </header>
 
       {notice ? <Alert variant="warning">{notice}</Alert> : null}
+
+      {user?.isDemo ? (
+        <Card className="border-[#2C323D] bg-[#161A22] flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-[13px] font-semibold text-[#B8F34A]">Demo account (10 AI req/min)</p>
+            <p className="text-[12px] text-[#A7B0BE]">Includes sample Gym &amp; Home history.</p>
+          </div>
+          <Button
+            variant="secondary"
+            className="min-h-[48px]"
+            onClick={async () => {
+              try {
+                const res = await apiFetch<{ user: UserData }>("/api/auth/demo/reset", { method: "POST" });
+                setUser(res.user);
+                setMode(res.user.profile.mode === "home" ? "home" : "gym");
+                setBuiltPlanPreview(null);
+                setVoiceDraft(null);
+                saveLocalActiveWorkout(null);
+                setResumable(null);
+                setNotice("Demo data reset to sample Gym & Home history.");
+              } catch (err) {
+                setNotice(err instanceof ApiError ? err.message : "Could not reset demo right now.");
+              }
+            }}
+          >
+            Reset demo data
+          </Button>
+        </Card>
+      ) : null}
 
       {builtPlanPreview ? (
         <Card className="border-[#B8F34A] space-y-3">

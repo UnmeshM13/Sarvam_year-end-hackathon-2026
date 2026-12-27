@@ -19,6 +19,7 @@ function signToken(user) {
     {
       sub: String(user._id),
       role: user.role,
+      isDemo: Boolean(user.isDemo),
     },
     config.jwtSecret,
     {
@@ -70,6 +71,7 @@ function requireAuth(req, res, next) {
     req.user = {
       id: String(payload.sub),
       role: payload.role,
+      isDemo: Boolean(payload.isDemo),
     };
     return next();
   } catch {

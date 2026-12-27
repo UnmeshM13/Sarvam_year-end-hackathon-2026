@@ -14,6 +14,7 @@ export interface UserData {
   id: string;
   email: string;
   role: "user" | "admin";
+  isDemo?: boolean;
   profile: UserProfile;
 }
 
@@ -150,11 +151,16 @@ export async function apiFetch<T = unknown>(
     headers["Content-Type"] = "application/json";
   }
 
-  const res = await fetch(path, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...options,
+      headers,
+      credentials: "include",
+    });
+  } catch {
+    throw new ApiError("Cannot reach server. Check your internet connection and try again.", 0);
+  }
 
   const text = await res.text();
   let data: any = null;
@@ -165,6 +171,12 @@ export async function apiFetch<T = unknown>(
   }
 
   if (!res.ok) {
+    if (res.status === 429) {
+      throw new ApiError(
+        data?.error || "Too many requests right now. Please wait a moment and try again.",
+        429
+      );
+    }
     throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
   }
   return data as T;

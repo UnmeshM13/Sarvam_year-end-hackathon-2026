@@ -1,7 +1,7 @@
 const express = require("express");
 const multer = require("multer");
 const { requireAuth, requireRole } = require("../middleware/auth");
-const { authLimiter, aiLimiter } = require("../middleware/rateLimit");
+const { authLimiter, aiLimiter, demoResetLimiter } = require("../middleware/rateLimit");
 const { checkDbHealth } = require("../config/db");
 const authController = require("../controllers/authController");
 const exerciseController = require("../controllers/exerciseController");
@@ -49,6 +49,8 @@ router.get("/health", async (_req, res) => {
 // Auth routes
 router.post("/auth/register", authLimiter, authController.register);
 router.post("/auth/login", authLimiter, authController.login);
+router.post("/auth/demo", authLimiter, authController.demoLogin);
+router.post("/auth/demo/reset", requireAuth, requireRole("user", "admin"), demoResetLimiter, authController.resetDemo);
 router.post("/auth/logout", requireAuth, requireRole("user", "admin"), authController.logout);
 
 // Current user routes
