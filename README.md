@@ -146,7 +146,12 @@ npx next build
 - **Languages (Saaras v4 & Bulbul v4):**
   - Listen (`saaras:v4`): all **23** Saaras v4 languages (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`, `as-IN`, `ur-IN`, `ne-IN`, `kok-IN`, `ks-IN`, `sd-IN`, `sa-IN`, `sat-IN`, `mni-IN`, `brx-IN`, `mai-IN`, `doi-IN`) + `auto` (`unknown`).
   - Speak (`bulbul:v4-flash`): only the **11** Bulbul-supported languages (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`), using `SARVAM_TTS_VOICE` or optional `SARVAM_TTS_VOICE_<LANG>` env overrides; the other 12 languages display on-screen text only.
-  - **Voice commands & safety gating:** Only English (`en`/`en-IN`), Hindi (`hi`/`hi-IN`), and Hinglish have tested pain/stop phrases on both frontend and backend. All other languages disable voice commands, show a "voice safety unavailable" notice, and keep a visible **Stop** button on screen.
+  - **Voice commands & safety gating:** Tested pain/stop phrases (native script, romanized, and mixed speech) are active for **English (`en-IN`)**, **Hindi (`hi-IN`)**, **Hinglish**, **Tamil (`ta-IN`)**, **Bengali (`bn-IN`)**, and **Marathi (`mr-IN`)**. All other languages disable voice commands, show a "voice safety unavailable" notice, and keep a visible **Stop** button on screen.
+  - **Safety phrases for native-speaker review:**
+    - **Hindi / Hinglish:** `सीने में दर्द` / `seene mein dard`, `तेज़ दर्द` / `tez dard`, `चक्कर` / `chakkar aa raha hai`, `उतर गया` / `लचक गया`, `सांस नहीं`
+    - **Tamil (`ta-IN`):** `நெஞ்சு வலி` / `nenjil vali` / `chest la vali`, `கடுமையான வலி` / `kuthum vali`, `மூட்டு விலகியது` / `muttu vilagiyathu`, `மயக்கம்` / `mayakkam` / `மூச்சு திணறல்`
+    - **Bengali (`bn-IN`):** `বুকে ব্যথা` / `buke byatha` / `chest e betha`, `তীব্র ব্যথা` / `tibro betha`, `জয়েন্ট সরে গেছে` / `pa mochke geche`, `মাথা ঘুরছে` / `matha ghurche` / `শ্বাসকষ্ট`
+    - **Marathi (`mr-IN`):** `छातीत दुखते` / `chhatit dukhte`, `तीव्र वेदना` / `jorat dukhte`, `सांधा निखळला` / `pay murgalala`, `चक्कर येते` / `chakkar yete` / `श्वास घ्यायला त्रास`
 - **`sarvam-prism` (`/v2/systemone`)** payload shape has not been verified live; offline keyword rules remain the primary safety guard.
 - **Offline sync queue:** Active workout snapshot is stored locally, but a full IndexedDB event queue + service worker + `POST /api/sync` are not implemented yet.
 - **Trainer review:** Progression defaults (`2.5 kg` step, `RIR >= 2`, `10%` deload) should be reviewed by a qualified trainer.

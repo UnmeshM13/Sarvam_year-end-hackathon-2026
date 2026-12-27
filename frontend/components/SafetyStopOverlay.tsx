@@ -2,6 +2,8 @@
 
 import React from "react";
 import { Button } from "./Button";
+import { useLanguage } from "./LanguageProvider";
+import { getReviewedSafetyCopy } from "@/lib/languages";
 
 interface SafetyStopOverlayProps {
   reason?: string | null;
@@ -14,6 +16,9 @@ export function SafetyStopOverlay({
   message,
   onEndSession,
 }: SafetyStopOverlayProps) {
+  const { language } = useLanguage();
+  const safetyCopy = getReviewedSafetyCopy(language);
+
   return (
     <div
       role="alertdialog"
@@ -25,18 +30,20 @@ export function SafetyStopOverlay({
           SAFETY STOP
         </div>
         <h1 className="text-[28px] font-bold leading-tight text-[#F5F7FA]">
-          Stop Exercising Now
+          {safetyCopy.stopTitle}
         </h1>
         {reason ? (
           <p className="text-[16px] font-medium text-[#FF6B6B]">{reason}</p>
         ) : null}
         <p className="text-[16px] leading-relaxed text-[#F5F7FA]">
-          {message ||
-            "Please stop exercising right away and seek medical help. Do not try another exercise until a doctor says it is safe. (कृपया तुरंत व्यायाम बंद करें और डॉक्टर से संपर्क करें।)"}
+          {safetyCopy.stopBody}
         </p>
+        {message && message !== safetyCopy.stopBody ? (
+          <p className="text-[13px] text-[#A7B0BE]">{message}</p>
+        ) : null}
         <div className="pt-2">
           <Button variant="danger" fullWidth onClick={onEndSession}>
-            End session
+            {safetyCopy.stopButton}
           </Button>
         </div>
       </div>

@@ -41,4 +41,32 @@ describe("Frontend safety rules parity", () => {
     expect(checkSafety("sharp pain in my knee").severity).toBe("stop");
     expect(checkSafety("shooting pain down my leg").severity).toBe("stop");
   });
+
+  it("Step 5: catches Tamil, Bengali, and Marathi native/romanized/mixed pain phrases and passes harmless ones", () => {
+    const stops = [
+      "நெஞ்சு வலி",
+      "nenjil vali",
+      "chest la vali",
+      "mayakkam",
+      "বুকে ব্যথা",
+      "buke byatha",
+      "chest e betha",
+      "matha ghurche",
+      "छातीत दुखते",
+      "chhatit dukhte",
+      "chakkar yete",
+    ];
+    for (const p of stops) {
+      expect(checkSafety(p).severity, `Expected stop for "${p}"`).toBe("stop");
+    }
+
+    const harmless = [
+      "நான் இன்று நன்றாக பயிற்சி செய்தேன்",
+      "আজ জিম খুব ভালো হয়েছে",
+      "आज छान वर्कआउट झाला",
+    ];
+    for (const p of harmless) {
+      expect(checkSafety(p).severity, `Expected none for "${p}"`).toBe("none");
+    }
+  });
 });

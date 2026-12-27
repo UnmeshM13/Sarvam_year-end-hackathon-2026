@@ -17,14 +17,14 @@ export const LANGUAGE_OPTIONS: LanguageOption[] = [
   { code: "hinglish", label: "Hinglish", sttCode: "hi-IN", ttsCode: "en-IN", bulbulSupported: true, voiceSafetyVerified: true },
   { code: "en-IN", label: "English (India)", sttCode: "en-IN", ttsCode: "en-IN", bulbulSupported: true, voiceSafetyVerified: true },
   { code: "hi-IN", label: "Hindi (हिन्दी)", sttCode: "hi-IN", ttsCode: "hi-IN", bulbulSupported: true, voiceSafetyVerified: true },
-  { code: "bn-IN", label: "Bengali (বাংলা)", sttCode: "bn-IN", ttsCode: "bn-IN", bulbulSupported: true, voiceSafetyVerified: false },
+  { code: "bn-IN", label: "Bengali (বাংলা)", sttCode: "bn-IN", ttsCode: "bn-IN", bulbulSupported: true, voiceSafetyVerified: true },
   { code: "gu-IN", label: "Gujarati (ગુજરાતી)", sttCode: "gu-IN", ttsCode: "gu-IN", bulbulSupported: true, voiceSafetyVerified: false },
   { code: "kn-IN", label: "Kannada (ಕನ್ನಡ)", sttCode: "kn-IN", ttsCode: "kn-IN", bulbulSupported: true, voiceSafetyVerified: false },
   { code: "ml-IN", label: "Malayalam (മലയാളം)", sttCode: "ml-IN", ttsCode: "ml-IN", bulbulSupported: true, voiceSafetyVerified: false },
-  { code: "mr-IN", label: "Marathi (मराठी)", sttCode: "mr-IN", ttsCode: "mr-IN", bulbulSupported: true, voiceSafetyVerified: false },
+  { code: "mr-IN", label: "Marathi (मराठी)", sttCode: "mr-IN", ttsCode: "mr-IN", bulbulSupported: true, voiceSafetyVerified: true },
   { code: "od-IN", label: "Odia (ଓଡ଼ିଆ)", sttCode: "od-IN", ttsCode: "od-IN", bulbulSupported: true, voiceSafetyVerified: false },
   { code: "pa-IN", label: "Punjabi (ਪੰਜਾਬੀ)", sttCode: "pa-IN", ttsCode: "pa-IN", bulbulSupported: true, voiceSafetyVerified: false },
-  { code: "ta-IN", label: "Tamil (தமிழ்)", sttCode: "ta-IN", ttsCode: "ta-IN", bulbulSupported: true, voiceSafetyVerified: false },
+  { code: "ta-IN", label: "Tamil (தமிழ்)", sttCode: "ta-IN", ttsCode: "ta-IN", bulbulSupported: true, voiceSafetyVerified: true },
   { code: "te-IN", label: "Telugu (తెలుగు)", sttCode: "te-IN", ttsCode: "te-IN", bulbulSupported: true, voiceSafetyVerified: false },
   { code: "as-IN", label: "Assamese (অসমীয়া)", sttCode: "as-IN", ttsCode: null, bulbulSupported: false, voiceSafetyVerified: false },
   { code: "ur-IN", label: "Urdu (اردو)", sttCode: "ur-IN", ttsCode: null, bulbulSupported: false, voiceSafetyVerified: false },
@@ -96,6 +96,39 @@ export function getReviewedSafetyCopy(code?: string | null): ReviewedSafetyCopy 
       voiceSafetyUnavailable:
         "Voice safety is unavailable in this language yet — use the Stop button anytime you feel pain or dizziness.",
       textOnlyTts: "Audio output unavailable for this language — follow on-screen text cues.",
+    };
+  }
+  if (opt.code === "ta-IN") {
+    return {
+      stopTitle: "உடனே பயிற்சியை நிறுத்துங்கள்",
+      stopBody:
+        "உடனடியாக உடற்பயிற்சியை நிறுத்தி மருத்துவ உதவி பெறுங்கள். மருத்துவர் பாதுகாப்பானது என கூறும் வரை வேறு பயிற்சி செய்ய வேண்டாம்.",
+      stopButton: "பயிற்சியை முடி (Stop)",
+      voiceSafetyUnavailable:
+        "இந்த மொழியில் குரல் பாதுகாப்பு இன்னும் இல்லை. வலி இருந்தால் Stop பொத்தானை அழுத்தவும்.",
+      textOnlyTts: "இந்த மொழியில் குரல் இல்லை — திரையில் உள்ள வழிகாட்டியைப் பார்க்கவும்.",
+    };
+  }
+  if (opt.code === "bn-IN") {
+    return {
+      stopTitle: "এখনই ব্যায়াম বন্ধ করুন",
+      stopBody:
+        "অনুগ্রহ করে এখনই ব্যায়াম বন্ধ করুন এবং ডাক্তারের পরামর্শ নিন। ডাক্তার নিরাপদ না বলা পর্যন্ত আর কোনো ব্যায়াম করবেন না।",
+      stopButton: "সেশন বন্ধ করুন (Stop)",
+      voiceSafetyUnavailable:
+        "এই ভাষায় ভয়েস সেফটি এখনো উপলব্ধ নয়। ব্যথা হলে Stop বোতাম চাপুন।",
+      textOnlyTts: "এই ভাষায় অডিও নেই — স্ক্রিনের নির্দেশ দেখুন।",
+    };
+  }
+  if (opt.code === "mr-IN") {
+    return {
+      stopTitle: "व्यायाम लगेच थांबवा",
+      stopBody:
+        "कृपया ताबडतोब व्यायाम थांबवा आणि डॉक्टरांचा सल्ला घ्या. डॉक्टर सुरक्षित म्हणेपर्यंत कोणताही व्यायाम करू नका.",
+      stopButton: "सेशन बंद करा (Stop)",
+      voiceSafetyUnavailable:
+        "या भाषेत व्हॉइस सेफ्टी अद्याप उपलब्ध नाही. त्रास झाल्यास Stop बटण दाबा.",
+      textOnlyTts: "या भाषेत ऑडिओ उपलब्ध नाही — स्क्रीनवरील सूचना पहा.",
     };
   }
   return {

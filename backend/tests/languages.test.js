@@ -13,6 +13,7 @@ const {
   resolveSttLanguageCode,
   resolveTtsLanguageCode,
 } = require("../src/utils/language");
+const { checkSafety } = require("../src/safety/rules");
 const User = require("../src/models/User");
 
 function makeValidEnv() {
@@ -48,12 +49,49 @@ test("Language lists match Sarvam Saaras v4 (23) and Bulbul v4 (11) docs", () =>
   assert.equal(resolveSttLanguageCode("as-IN"), "as-IN");
   assert.equal(resolveSttLanguageCode("auto"), "unknown");
 
-  // Voice safety is verified ONLY for en, hi, hinglish
+  // Voice safety is verified ONLY for tested languages (en, hi, hinglish, ta, bn, mr)
   assert.equal(isVoiceSafetyVerified("en-IN"), true);
   assert.equal(isVoiceSafetyVerified("hi-IN"), true);
   assert.equal(isVoiceSafetyVerified("hinglish"), true);
-  assert.equal(isVoiceSafetyVerified("ta-IN"), false);
+  assert.equal(isVoiceSafetyVerified("ta-IN"), true);
+  assert.equal(isVoiceSafetyVerified("bn-IN"), true);
+  assert.equal(isVoiceSafetyVerified("mr-IN"), true);
+  assert.equal(isVoiceSafetyVerified("gu-IN"), false);
   assert.equal(isVoiceSafetyVerified("as-IN"), false);
+});
+
+test("Step 5: Safety stop triggers for native, romanized & mixed pain phrases in TA/BN/MR/HI/EN and ignores harmless sentences", () => {
+  const realPainPhrases = [
+    "chest pain",
+    "सीने में दर्द",
+    "seene mein dard",
+    "நெஞ்சு வலி",
+    "nenjil vali",
+    "chest la vali",
+    "mayakkam varuthu",
+    "বুকে ব্যথা",
+    "buke byatha",
+    "chest e betha",
+    "matha ghurche",
+    "छातीत दुखते",
+    "chhatit dukhte",
+    "chakkar yete",
+  ];
+  for (const phrase of realPainPhrases) {
+    assert.equal(checkSafety(phrase).severity, "stop", `Expected stop for "${phrase}"`);
+  }
+
+  const harmlessPhrases = [
+    "Bench 40 kilo 10 reps",
+    "shooting a workout video",
+    "आज अच्छा लग रहा है, 20 मिनट",
+    "நான் இன்று நன்றாக பயிற்சி செய்தேன்",
+    "আজ জিম খুব ভালো হয়েছে",
+    "आज छान वर्कआउट झाला",
+  ];
+  for (const phrase of harmlessPhrases) {
+    assert.equal(checkSafety(phrase).severity, "none", `Expected none for "${phrase}"`);
+  }
 });
 
 test("env reads optional per-language TTS voice overrides from env", () => {
@@ -103,11 +141,11 @@ test("Backend gates unverified-language voice commands and returns textOnly for 
     });
     const cookie = reg.headers.get("set-cookie").split(";")[0];
 
-    // 1. Unverified language (ta-IN) blocks normal voice commands
+    // 1. Unverified language (gu-IN) blocks normal voice commands
     const blockedIntent = await fetch(`${baseUrl}/api/intent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ transcript: "Bench 40 kilo 10 reps", language: "ta-IN" }),
+      body: JSON.stringify({ transcript: "Bench 40 kilo 10 reps", language: "gu-IN" }),
     });
     assert.equal(blockedIntent.status, 200);
     const blockedJson = await blockedIntent.json();
@@ -118,11 +156,21 @@ test("Backend gates unverified-language voice commands and returns textOnly for 
     const stopEvenIfUnverified = await fetch(`${baseUrl}/api/intent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ transcript: "chest pain", language: "ta-IN" }),
+      body: JSON.stringify({ transcript: "chest pain", language: "gu-IN" }),
     });
     assert.equal(stopEvenIfUnverified.status, 200);
     const stopJson = await stopEvenIfUnverified.json();
     assert.equal(stopJson.intent, "safety_stop");
+
+    // 3. Verified language (ta-IN) allows voice commands
+    const taAllowed = await fetch(`${baseUrl}/api/intent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ transcript: "Bench 40 kilo 10 reps", language: "ta-IN" }),
+    });
+    assert.equal(taAllowed.status, 200);
+    const taJson = await taAllowed.json();
+    assert.equal(taJson.intent, "log_set");
 
     // 3. Non-Bulbul language (as-IN) on /api/tts returns textOnly: true without calling Sarvam
     const ttsRes = await fetch(`${baseUrl}/api/tts`, {

@@ -19,14 +19,17 @@ describe("Phase 4: Languages & voice safety gating", () => {
     expect(bulbulCodes.size).toBe(11);
   });
 
-  it("enables voice safety commands ONLY for tested languages (EN, HI, Hinglish)", () => {
+  it("enables voice safety commands ONLY for tested languages (EN, HI, Hinglish, TA, BN, MR)", () => {
     expect(isVoiceSafetyVerified("en")).toBe(true);
     expect(isVoiceSafetyVerified("en-IN")).toBe(true);
     expect(isVoiceSafetyVerified("hi")).toBe(true);
     expect(isVoiceSafetyVerified("hi-IN")).toBe(true);
     expect(isVoiceSafetyVerified("hinglish")).toBe(true);
+    expect(isVoiceSafetyVerified("ta-IN")).toBe(true);
+    expect(isVoiceSafetyVerified("bn-IN")).toBe(true);
+    expect(isVoiceSafetyVerified("mr-IN")).toBe(true);
 
-    expect(isVoiceSafetyVerified("ta-IN")).toBe(false);
+    expect(isVoiceSafetyVerified("gu-IN")).toBe(false);
     expect(isVoiceSafetyVerified("as-IN")).toBe(false);
     expect(isVoiceSafetyVerified("auto")).toBe(false);
   });
@@ -39,8 +42,11 @@ describe("Phase 4: Languages & voice safety gating", () => {
 
   it("returns fixed reviewed safety copy", () => {
     expect(getReviewedSafetyCopy("hi-IN").stopTitle).toMatch(/व्यायाम बंद/);
+    expect(getReviewedSafetyCopy("ta-IN").stopTitle).toMatch(/நிறுத்துங்கள்/);
+    expect(getReviewedSafetyCopy("bn-IN").stopTitle).toMatch(/বন্ধ করুন/);
+    expect(getReviewedSafetyCopy("mr-IN").stopTitle).toMatch(/थांबवा/);
     expect(getReviewedSafetyCopy("en-IN").stopTitle).toMatch(/Stop Exercising/);
-    expect(getReviewedSafetyCopy("ta-IN").voiceSafetyUnavailable).toMatch(/Stop button/i);
+    expect(getReviewedSafetyCopy("gu-IN").voiceSafetyUnavailable).toMatch(/Stop button/i);
   });
 
   it("Bug 2: speaks reviewed form cues and falls back to silent English when unreviewed", () => {

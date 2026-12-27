@@ -10,6 +10,15 @@ const HARD_STOP_RULES = [
       /\bsine\s*(mein|me|main)?\s*dard\b/i,
       /सीने\s*में\s*दर्द/u,
       /छाती\s*में\s*दर्द/u,
+      // Tamil (native, romanized, mixed)
+      /நெஞ்சு\s*வலி|நெஞ்சில்\s*வலி/u,
+      /\b(nenju|nenjil|chest\s*la)\s*vali\b/i,
+      // Bengali (native, romanized, mixed)
+      /বুকে\s*ব্যথা|বুকের\s*ব্যথা/u,
+      /\b(buke|buker|chest\s*e)\s*(byatha|betha)\b/i,
+      // Marathi (native, romanized, mixed)
+      /छातीत\s*(दुखते|दुखत\s*आहे|कळ)/u,
+      /\b(chhatit|chhati\s*madhe)\s*(dukhte|dukhat|kal)\b/i,
     ],
   },
   {
@@ -22,6 +31,15 @@ const HARD_STOP_RULES = [
       /ते[ज़ज]\s*दर्द/u,
       /तीखा\s*दर्द/u,
       /चुभने\s*वाला\s*दर्द/u,
+      // Tamil
+      /கடுமையான\s*வலி|குத்தும்\s*வலி/u,
+      /\b(kadumaiyana|kuthum|romba)\s*vali\b/i,
+      // Bengali
+      /তীব্র\s*ব্যথা|খুব\s*ব্যথা/u,
+      /\b(tibro|khub)\s*(byatha|betha)\b/i,
+      // Marathi
+      /तीव्र\s*वेदना|जोरात\s*दुखते/u,
+      /\b(tivra\s*vedna|jorat\s*dukhte)\b/i,
     ],
   },
   {
@@ -33,6 +51,15 @@ const HARD_STOP_RULES = [
       /\b(jod|ghutna|kandha|takhna)\s*(hil|utar|lachak|fisal|mud)\b/i,
       /उतर\s*गया/u,
       /लचक\s*गया/u,
+      // Tamil
+      /மூட்டு\s*விலகியது|கால்\s*சுளுக்கு/u,
+      /\b(muttu\s*vilagiyathu|kaal\s*sulukku)\b/i,
+      // Bengali
+      /জয়েন্ট\s*সরে\s*গেছে|পা\s*মচকে\s*গেছে/u,
+      /\b(pa\s*mochke\s*geche|joint\s*sore\s*geche)\b/i,
+      // Marathi
+      /सांधा\s*निखळला|पाय\s*मुरगळला/u,
+      /\b(sandha\s*nikhalala|pay\s*murgalala)\b/i,
     ],
   },
   {
@@ -47,6 +74,15 @@ const HARD_STOP_RULES = [
       /चक्कर/u,
       /बेहोश/u,
       /सांस\s*(नहीं|लेने\s*में\s*तकलीफ|फूल)/u,
+      // Tamil
+      /மயக்கம்|தலை\s*சுற்றல்|மூச்சு\s*திணறல்/u,
+      /\b(mayakkam|thalai\s*sutral|moochu\s*thinaral)\b/i,
+      // Bengali
+      /মাথা\s*ঘুরছে|মাথা\s*ঘোরা|শ্বাসকষ্ট|অজ্ঞান/u,
+      /\b(matha\s*ghurche|matha\s*ghora|shashkoshto|oggyan)\b/i,
+      // Marathi
+      /चक्कर\s*येते|गरगरते|श्वास\s*घ्यायला\s*त्रास/u,
+      /\b(chakkar\s*yete|gargarte|shwas\s*ghyayla\s*tras)\b/i,
     ],
   },
 ];
