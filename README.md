@@ -1,40 +1,67 @@
 # Gym Buddy ("Aaj Kya Karna Hai?")
 
-Voice-first, time-fitted gym coach for adults (18+) comfortable in English, Hindi, or Hinglish.
+Multilingual voice-first fitness coach for **both Gym and Home workouts** (with or without equipment), built around Sarvam AI and on-device MediaPipe pose tracking.
 
-Gym Buddy builds workouts that strictly fit your available time (including warm-up and rest), adapts training loads using real logged history, supports voice set logging and equipment swaps, runs on-device MediaPipe squat pose tracking, and enforces offline-first safety hard stops.
+## Problem
 
-## Stack
+Most fitness apps assume fluent English typing, rigid 60-minute gym routines, and constant screen tapping between sets. People working out at home with limited gear, switching between gym and home, or more comfortable speaking Hindi, Hinglish, Tamil, Bengali, or Marathi often quit because planning, logging sets, and checking posture feel tedious or unsafe.
 
-- **Frontend (`frontend/`):** Next.js `16.5.1`, React `19.3.1`, TypeScript `5.9.3`, Tailwind CSS `4.3.5`, Recharts `3.11.3`, `@mediapipe/tasks-vision` `0.10.35`, Vitest `5.1.2`.
-- **Backend (`backend/`):** Node.js, Express `5.3.0`, Mongoose `9.13.6` (MongoDB / Atlas), `jsonwebtoken` `9.0.3`, `bcrypt` `6.0.0`, `zod` `4.6.7`, `multer` `2.5.0`, `cookie-parser` `1.4.7`, `cors` `2.8.6`, `express-rate-limit` `8.7.6`, `node:test`.
-- **AI Provider (backend only):** Sarvam AI REST APIs. Every model and voice name is read from `backend/.env` (never hardcoded). MediaPipe runs entirely on the user's device.
+Gym Buddy solves this in under 3 minutes:
+- **Voice-First Start:** Say whether you are at the **gym** or **home**, your **time** (10–60 min), **equipment**, and any **pain** — Sarvam transcribes, extracts fields, runs safety checks first, lets you confirm, builds a time-fitted plan, and reads it aloud.
+- **Gym & Home Modes:** Switch anytime between gym machines/weights and home equipment (including bodyweight-only), with confirmable **equipment photo scan**.
+- **Voice Set Logging & Camera Pose Tracking:** Log sets by voice (`"40 kg, 10 reps"`) or track reps/holds on-device with MediaPipe (`auto_count`, `timed_hold`, `manual_only`).
+- **Offline-First Safety:** Hard stops for chest pain, sharp/stabbing pain, joint instability, dizziness, or breathing trouble run deterministically before any AI call and cannot be overridden.
 
-## Project Structure
+## Demo Link & Try Demo Account
 
-```text
-frontend/
-  app/                  Next.js routes: /, /login, /register, /onboarding, /workout, /scan, /history, /settings
-  components/           Button, Card, Alert, Timer, SetRow, MicButton, SafetyStopOverlay, BottomNav
-  lib/safety/           Offline keyword safety rules (mirrored with backend)
-  lib/vision/           On-device MediaPipe squat counter & aspect-ratio-aware posture checks
-  lib/offline/          Local active workout snapshot storage
-  lib/api.ts            Relative /api/* fetch wrapper (same-origin cookie auth via Next.js rewrite)
-backend/
-  src/config/           env.js (strict startup validation), db.js (singleton pool), seedExercises.js
-  src/models/           User, Workout, SetLog, Exercise (all with timestamps: true)
-  src/routes/           index.js (all endpoints under /api)
-  src/controllers/      auth, exercise, safety, plan, workout, voice, progression, scan
-  src/middleware/       auth (JWT httpOnly cookie + RBAC), originCheck, rateLimit, errorHandler
-  src/services/sarvam/  client.js, intentParser.js
-  src/planner/          planner.js (time-fitted plan & equipment swap logic)
-  src/progression/      config.js, engine.js (pure load progression rules)
-  src/safety/           rules.js (offline hard stops & mild pain modification)
-  data/exercises.json   38 exercises across 13 movement types (seed source)
-  tests/                base.test.js, progression.test.js, p0_session_voice.test.js, cors_db_health.test.js
-```
+- **Live Web App (Vercel):** `[Add deployed Vercel URL here]`
+- **Backend Health (Render):** `https://sarvam-year-end-hackathon-2026.onrender.com/api/health` *(pending latest push/deploy verification)*
+- **Instant Judge Flow (< 3 min):** Open `/login` or `/register` -> click **Try demo (Gym + Home history)** (`POST /api/auth/demo`).
+  - Pre-loaded with sample **Gym** and **Home** workout history.
+  - Includes a one-tap **Reset demo data** button on `/` and `/settings` (resets only the demo account).
+  - Demo AI endpoints are rate-limited to **10 requests/min** (30/min for registered accounts).
 
-## Setup (Local Development)
+## Video Demo
+
+- **15–60s Walkthrough Video:** `[Add YouTube / Loom / Drive video link here]`
+
+## Screenshots
+
+| Today & Voice-First Start | Active Workout & Voice Log | Camera Pose Tracker | Gym & Home History |
+|---|---|---|---|
+| `![Today](docs/screenshots/today.png)` | `![Workout](docs/screenshots/workout.png)` | `![Camera](docs/screenshots/scan.png)` | `![History](docs/screenshots/history.png)` |
+
+*(Replace placeholder paths above with captured screenshots before final submission.)*
+
+## Where Each Sarvam API Is Used
+
+All Sarvam keys, base URLs, models, and voices live strictly on the backend (`backend/.env`, never exposed to the browser).
+
+| Sarvam Capability | Env Variable(s) | Where Used | Purpose |
+|---|---|---|---|
+| **Saaras v4 (STT)** | `SARVAM_STT_MODEL` | [client.js](file:///d:/Unmesh/Hackathon/backend/src/services/sarvam/client.js), [voiceController.js](file:///d:/Unmesh/Hackathon/backend/src/controllers/voiceController.js) (`POST /api/stt`) | Transcribes mic audio (in-memory only, 5 MB limit; never stored) across 23 Indian languages + `auto` |
+| **Sarvam 105B (Chat)** | `SARVAM_CHAT_MODEL` | [planController.js](file:///d:/Unmesh/Hackathon/backend/src/controllers/planController.js) (`POST /api/plan`), [voiceController.js](file:///d:/Unmesh/Hackathon/backend/src/controllers/voiceController.js) (`POST /api/explain`) | Generates short beginner-friendly exercise explanations and motivational `speechText` plan summaries (planner math stays deterministic) |
+| **Sarvam 105B Conversations (Intent)** | `SARVAM_INTENT_MODEL` | [voiceController.js](file:///d:/Unmesh/Hackathon/backend/src/controllers/voiceController.js) (`POST /api/intent`, `POST /api/voice/start`) | Fallback extraction for voice set logging and Voice-First Start after offline safety rules & deterministic parsing run |
+| **Sarvam Prism (Safety Decision)** | `SARVAM_DECISION_MODEL` | [safetyController.js](file:///d:/Unmesh/Hackathon/backend/src/controllers/safetyController.js) (`POST /api/safety`) | Secondary safety triage for ambiguous pain notes (cannot override deterministic `stop` rules) |
+| **Bulbul v4 (TTS)** | `SARVAM_TTS_MODEL`, `SARVAM_TTS_VOICE`, `SARVAM_TTS_CLIP_MODEL` | [voiceController.js](file:///d:/Unmesh/Hackathon/backend/src/controllers/voiceController.js) (`POST /api/tts`) | Reads workout plans, rep counts, and pre-written form/safety cues aloud in the 11 Bulbul-supported languages |
+| **Gemma 4 (Vision)** | `SARVAM_VISION_MODEL` | [scanController.js](file:///d:/Unmesh/Hackathon/backend/src/controllers/scanController.js) (`POST /api/scan`) | Identifies gym/home equipment from an in-memory photo (5 MB limit; never stored) for user confirmation |
+
+## Tested Languages
+
+- **UI Localization (`frontend/lib/i18n/`):** Per-language UI copy for **English (`en-IN`)**, **Hindi (`hi-IN`)**, **Hinglish (`hinglish`)**, **Tamil (`ta-IN`)**, **Bengali (`bn-IN`)**, and **Marathi (`mr-IN`)**; other languages fall back to English with a visible banner.
+- **Speech-to-Text (`saaras:v4`):** Supports all **23** Saaras v4 languages + `auto` (`unknown`).
+- **Text-to-Speech (`bulbul:v4-flash`):** Supports the **11** Bulbul languages (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`); the other 12 languages return `textOnly` on-screen text.
+- **Safety-Gated Voice Commands:** Voice commands and mic logging are enabled **only** for languages whose pain/stop phrases (native script, romanized, and mixed speech) pass automated backend + frontend tests:
+  - **Active & tested:** English (`en-IN`), Hindi (`hi-IN`), Hinglish (`hinglish`), Tamil (`ta-IN`), Bengali (`bn-IN`), Marathi (`mr-IN`).
+  - **Other languages:** Voice commands are gated off, a "voice safety unavailable" notice is shown, and a visible **Stop** button stays on screen.
+- **Pre-written Safety Messages:** Stored in `frontend/lib/languages.ts` (never live-translated).
+- **Safety Phrases for Native-Speaker Review:**
+  - **Hindi / Hinglish:** `सीने में दर्द` / `seene mein dard`, `तेज़ दर्द` / `tez dard`, `चक्कर` / `chakkar aa raha hai`, `उतर गया` / `लचक गया`, `सांस नहीं`
+  - **Tamil (`ta-IN`):** `நெஞ்சு வலி` / `nenjil vali` / `chest la vali`, `கடுமையான வலி` / `kuthum vali`, `மூட்டு விலகியது` / `muttu vilagiyathu`, `மயக்கம்` / `mayakkam` / `மூச்சு திணறல்`
+  - **Bengali (`bn-IN`):** `বুকে ব্যথা` / `buke byatha` / `chest e betha`, `তীব্র ব্যথা` / `tibro betha`, `জয়েন্ট সরে গেছে` / `pa mochke geche`, `মাথা ঘুরছে` / `matha ghurche` / `শ্বাসকষ্ট`
+  - **Marathi (`mr-IN`):** `छातीत दुखते` / `chhatit dukhte`, `तीव्र वेदना` / `jorat dukhte`, `सांधा निखळला` / `pay murgalala`, `चक्कर येते` / `chakkar yete` / `श्वास घ्यायला त्रास`
+
+## How to Run Locally
 
 ### 1. Backend
 ```powershell
@@ -53,107 +80,25 @@ Copy-Item .env.example .env.local   # default BACKEND_URL=http://localhost:4000
 npm run dev
 ```
 
-Open **`http://localhost:3000`** on desktop so browsers allow microphone and camera permissions. Plain HTTP LAN IPs (e.g. `http://192.168.x.x:3000`) block `getUserMedia`; use HTTPS when testing on a phone.
+Open **`http://localhost:3000`** on desktop so browsers allow mic/camera permissions (plain HTTP LAN IPs block `getUserMedia`; use HTTPS on phones).
 
-## Environment Variables
-
-### Backend (`backend/.env` — validated at startup by `src/config/env.js`)
-
-| Variable | Required | Purpose |
-|---|---|---|
-| `MONGODB_URI` | Yes | MongoDB / Atlas connection string |
-| `JWT_SECRET` | Yes | Signing secret (min 16 characters; never commit) |
-| `JWT_EXPIRES_IN` | Yes | Token lifetime (e.g. `7d`) |
-| `PORT` | Yes | HTTP port (e.g. `4000`; Render overrides automatically) |
-| `NODE_ENV` | Optional | `development`, `test`, or `production` (default `development`) |
-| `FRONTEND_ORIGIN` / `FRONTEND_URL` | Yes | Allowed CORS origin(s), comma-separated. Wildcard `*` is rejected |
-| `SARVAM_API_KEY` | Yes | Sarvam subscription key |
-| `SARVAM_BASE_URL` | Yes | e.g. `https://api.sarvam.ai` |
-| `SARVAM_STT_MODEL` | Yes | Speech-to-text model (e.g. `saaras:v4`) |
-| `SARVAM_CHAT_MODEL` | Yes | Chat / summary / explain model (e.g. `sarvam-105b`) |
-| `SARVAM_INTENT_MODEL` | Yes | Intent fallback model (e.g. `sarvam-105b-conversations`) |
-| `SARVAM_DECISION_MODEL` | Yes | Secondary safety check model (e.g. `sarvam-prism`) |
-| `SARVAM_TTS_MODEL` | Yes | Text-to-speech model (e.g. `bulbul:v4-flash`) |
-| `SARVAM_TTS_VOICE` | Yes | Speaker voice matching `SARVAM_TTS_MODEL` |
-| `SARVAM_TTS_CLIP_MODEL` | Yes | Optional clip TTS model (e.g. `bulbul:v4-pro`) |
-| `SARVAM_TTS_CLIP_VOICE` | Yes | Speaker voice matching `SARVAM_TTS_CLIP_MODEL` |
-| `SARVAM_VISION_MODEL` | Yes | Equipment photo vision model (e.g. `gemma4`) |
-
-If any required variable is missing, the backend refuses to start.
-
-### Frontend (`frontend/.env.local` / Vercel)
-
-| Variable | Required | Purpose |
-|---|---|---|
-| `BACKEND_URL` | Production | Server-only target for Next.js `/api/:path*` rewrite (never exposed to browser). Defaults to `http://localhost:4000`. |
-
-## API Routes (all under `/api`)
-
-| Route | Auth | Purpose |
-|---|---|---|
-| `GET /api/health` | Public | Server + live MongoDB ping (`200` connected, `503` disconnected) |
-| `POST /api/auth/register`, `/login` | Public | Email/password auth; `bcrypt` hashing; JWT in `httpOnly` cookie; signup always creates role `user` |
-| `POST /api/auth/logout` | `user`, `admin` | Clear auth cookie |
-| `GET / PUT / DELETE /api/me` | `user`, `admin` | Read, update profile, or delete account + workouts + set logs |
-| `GET /api/exercises` | `user`, `admin` | List exercise catalog |
-| `POST /api/admin/exercises`, `PUT /api/admin/exercises/:id` | `admin` | Manage exercise catalog |
-| `POST /api/safety` | `user`, `admin` | Offline keyword rules first, optional `SARVAM_DECISION_MODEL` refinement |
-| `POST /api/plan` | `user`, `admin` | Deterministic time-fitted plan + real history progression + optional summary |
-| `POST /api/swaps`, `POST /api/workouts/:id/swaps` | `user`, `admin` | Equipment- & pain-filtered exercise swaps |
-| `POST /api/explain` | `user`, `admin` | Short beginner-friendly exercise explanation |
-| `POST /api/stt` | `user`, `admin` | Speech-to-text (in-memory only, 5 MB limit; audio never stored) |
-| `POST /api/intent` | `user`, `admin` | Safety-first deterministic voice intent parsing + model fallback |
-| `POST /api/tts` | `user`, `admin` | Text-to-speech synthesis |
-| `POST /api/scan` | `user`, `admin` | Equipment photo scan via `SARVAM_VISION_MODEL` (in-memory only, 5 MB limit; photos never stored) |
-| `GET /api/workouts/active` | `user`, `admin` | Resume unfinished workout (`>= 12h` idle auto-marked `abandoned`) |
-| `GET / POST /api/workouts` | `user`, `admin` | List or create own workouts |
-| `GET / PATCH /api/workouts/:id` | `user`, `admin` | Read/update own workout (`stopped` workouts cannot be resumed) |
-| `POST /api/workouts/:id/sets`, `PATCH /api/workouts/:id/sets/:setId` | `user`, `admin` | Duplicate-safe set logging (`userId` + `clientEventId` unique index) and corrections/RPE/RIR edits |
-| `GET /api/progression`, `GET /api/progression/:exerciseId` | `user`, `admin` | Per-exercise progression recommendations and history trend |
-
-## Running Tests & Build
-
+### 3. Tests & Build
 ```powershell
-# Backend tests (node:test)
-cd backend
-node --test tests/base.test.js tests/progression.test.js tests/p0_session_voice.test.js tests/cors_db_health.test.js
-
-# Frontend tests (Vitest) & production build
-cd frontend
-npx vitest run
-npx next build
+cd backend; npm test
+cd frontend; npx vitest run; npx next build
 ```
 
-## Safety, Auth & Design Rules
+## Environment Variables & Deployment
 
-- **Auth:** JWT in an `httpOnly` cookie (`SameSite=Lax`, `Secure` in production). No server sessions. Passwords hashed with `bcrypt` (12 rounds); `passwordHash` is `select: false` and never returned. Roles are strictly `user` and `admin`.
-- **Ownership:** Every workout, set log, and progression query filters by `req.user.id` from the verified JWT.
-- **Offline safety hard stops:** Chest pain, sharp/stabbing pain, joint instability, dizziness/fainting/trouble breathing immediately end the session with a full-screen warning to seek medical help — even if Sarvam is unreachable. No voice command can lift a safety stop.
-- **Mild pain (`modify`):** Avoids/lightens affected areas and offers safer swaps on `/workout` (including via `report_discomfort` voice intent).
-- **Deterministic planning & progression:** Code decides time budget, rest, allowed exercises, comeback mode (7+ days away reduces volume and ~10% load), and load progression (never raises load just for finishing; default step `2.5 kg` after 2 clean top-rep sessions with `RIR >= 2` if given and no discomfort). The model never writes to the database or sets training loads.
-- **Privacy:** Audio and photos are processed in memory only; pose video stays on the device.
+- **Backend (`backend/.env`):** `MONGODB_URI`, `JWT_SECRET` (>=16 chars), `JWT_EXPIRES_IN`, `PORT`, `NODE_ENV`, `FRONTEND_ORIGIN` (no `*` wildcard), `SARVAM_API_KEY`, `SARVAM_BASE_URL`, `SARVAM_STT_MODEL`, `SARVAM_CHAT_MODEL`, `SARVAM_INTENT_MODEL`, `SARVAM_DECISION_MODEL`, `SARVAM_TTS_MODEL`, `SARVAM_TTS_VOICE`, `SARVAM_TTS_CLIP_MODEL`, `SARVAM_TTS_CLIP_VOICE`, `SARVAM_VISION_MODEL`. Missing any required var refuses startup.
+- **Frontend (`frontend/.env.local` / Vercel):** `BACKEND_URL` (server-side only; rewrites `/api/:path*` so `httpOnly` JWT cookies stay same-origin).
+- **Render + Vercel + Atlas M0:** Use [render.yaml](file:///d:/Unmesh/Hackathon/render.yaml) for Render (`rootDir: backend`, `healthCheckPath: /api/health`), MongoDB Atlas with shared singleton pool (`maxPoolSize: 10`), and Vercel (`rootDir: frontend`).
 
-## Deployment (Render + Vercel + MongoDB Atlas)
+## Limitations & Untested Items
 
-- **MongoDB Atlas (M0):** One shared Mongoose connection pool per backend process (`maxPoolSize: 10`, `minPoolSize: 0`, `serverSelectionTimeoutMS: 5000`, `socketTimeoutMS: 45000`). Peak connections ≈ `instances × 10`. Seed once with `node src/config/seedExercises.js`.
-- **Render (backend):** Root dir `backend`, build `npm install`, start `npm start`, health check `/api/health`. Set `NODE_ENV=production`, `FRONTEND_ORIGIN=https://<your-vercel-domain>`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, and all `SARVAM_*` vars. Render sends `SIGTERM`; `server.js` stops accepting requests, drains ongoing ones (10s timeout), and disconnects MongoDB cleanly.
-- **Vercel (frontend):** Root dir `frontend`. Set `BACKEND_URL=https://<your-render-backend-domain>` (no `NEXT_PUBLIC_` prefix). Next.js rewrites `/api/*` to Render so auth cookies stay same-origin.
-
-## Known Limits & Untested Items
-
-- **MediaPipe pose tracking:** Supports `auto_count`, `timed_hold`, and `manual_only` across all 38 exercises (`frontend/lib/vision/exerciseRegistry.ts`). Exercises with occluded/noisy single-camera joints remain `manual_only` rather than faking counts.
-- **Rep counting accuracy** has **not** been validated on recorded videos of 3 people yet (target: within 1 in 20 reps).
-- **Languages (Saaras v4 & Bulbul v4):**
-  - Listen (`saaras:v4`): all **23** Saaras v4 languages (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`, `as-IN`, `ur-IN`, `ne-IN`, `kok-IN`, `ks-IN`, `sd-IN`, `sa-IN`, `sat-IN`, `mni-IN`, `brx-IN`, `mai-IN`, `doi-IN`) + `auto` (`unknown`).
-  - Speak (`bulbul:v4-flash`): only the **11** Bulbul-supported languages (`en-IN`, `hi-IN`, `bn-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `mr-IN`, `od-IN`, `pa-IN`, `ta-IN`, `te-IN`), using `SARVAM_TTS_VOICE` or optional `SARVAM_TTS_VOICE_<LANG>` env overrides; the other 12 languages display on-screen text only.
-  - **Voice commands & safety gating:** Tested pain/stop phrases (native script, romanized, and mixed speech) are active for **English (`en-IN`)**, **Hindi (`hi-IN`)**, **Hinglish**, **Tamil (`ta-IN`)**, **Bengali (`bn-IN`)**, and **Marathi (`mr-IN`)**. All other languages disable voice commands, show a "voice safety unavailable" notice, and keep a visible **Stop** button on screen.
-  - **Safety phrases for native-speaker review:**
-    - **Hindi / Hinglish:** `सीने में दर्द` / `seene mein dard`, `तेज़ दर्द` / `tez dard`, `चक्कर` / `chakkar aa raha hai`, `उतर गया` / `लचक गया`, `सांस नहीं`
-    - **Tamil (`ta-IN`):** `நெஞ்சு வலி` / `nenjil vali` / `chest la vali`, `கடுமையான வலி` / `kuthum vali`, `மூட்டு விலகியது` / `muttu vilagiyathu`, `மயக்கம்` / `mayakkam` / `மூச்சு திணறல்`
-    - **Bengali (`bn-IN`):** `বুকে ব্যথা` / `buke byatha` / `chest e betha`, `তীব্র ব্যথা` / `tibro betha`, `জয়েন্ট সরে গেছে` / `pa mochke geche`, `মাথা ঘুরছে` / `matha ghurche` / `শ্বাসকষ্ট`
-    - **Marathi (`mr-IN`):** `छातीत दुखते` / `chhatit dukhte`, `तीव्र वेदना` / `jorat dukhte`, `सांधा निखळला` / `pay murgalala`, `चक्कर येते` / `chakkar yete` / `श्वास घ्यायला त्रास`
-- **`sarvam-prism` (`/v2/systemone`)** payload shape has not been verified live; offline keyword rules remain the primary safety guard.
-- **Offline sync queue:** Active workout snapshot is stored locally, but a full IndexedDB event queue + service worker + `POST /api/sync` are not implemented yet.
-- **Trainer review:** Progression defaults (`2.5 kg` step, `RIR >= 2`, `10%` deload) should be reviewed by a qualified trainer.
-- **Phone / browser QA:** Live webcam/mic sessions on physical Android/iOS phones over HTTPS and live Vercel→Render cookie auth have not been executed in automated tests.
-- **Key rotation:** A previously committed `SARVAM_API_KEY` was removed from tracked docs in Phase 0; revoke it in the Sarvam dashboard and rotate it in local `.env` files and Render.
+- **Live deployment verification:** Local `main` must be pushed and deployed to Render/Vercel before the live URLs can be end-to-end verified (the older Render health probe timed out during a 10s check).
+- **Live Sarvam API calls:** Automated tests run with mocked/local endpoints; live browser mic recording (`saaras:v4`), live audio playback (`bulbul:v4`), and live `sarvam-prism` (`/v2/systemone`) responses were not executed in automated tests.
+- **Rep counting accuracy:** MediaPipe pose tracking is implemented for `auto_count`, `timed_hold`, and `manual_only` across 38 exercises, but has **not** yet been benchmarked on recorded videos of 3 people (target: within 1 in 20 reps).
+- **Physical mobile HTTPS QA:** Touch flow, mic permissions, and camera framing on physical Android/iOS devices over HTTPS were not tested in this environment.
+- **Offline sync queue:** Active workout snapshots are cached in `localStorage`, but a full IndexedDB/service-worker background sync queue is not implemented yet.
+- **Security hygiene:** A previously committed `SARVAM_API_KEY` was removed in Phase 0; ensure that old key is revoked in the Sarvam dashboard.
