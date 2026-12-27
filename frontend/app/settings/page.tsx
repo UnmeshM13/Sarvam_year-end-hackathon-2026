@@ -8,10 +8,12 @@ import { Alert } from "@/components/Alert";
 import { BottomNav } from "@/components/BottomNav";
 import { apiFetch, ApiError, EQUIPMENT_OPTIONS, type UserData } from "@/lib/api";
 import { LANGUAGE_OPTIONS, getLanguageOption } from "@/lib/languages";
+import { useLanguage } from "@/components/LanguageProvider";
 import { saveLocalActiveWorkout } from "@/lib/offline/storage";
 
 export default function SettingsPage() {
   const router = useRouter();
+  const { setLanguage: setGlobalLanguage, copy } = useLanguage();
   const [user, setUser] = useState<UserData | null>(null);
   const [mode, setMode] = useState<"gym" | "home">("gym");
   const [goal, setGoal] = useState("general");
@@ -64,6 +66,7 @@ export default function SettingsPage() {
     setError(null);
     setSaving(true);
     try {
+      await setGlobalLanguage(language, false);
       await apiFetch("/api/me", {
         method: "PUT",
         body: JSON.stringify({
@@ -112,8 +115,8 @@ export default function SettingsPage() {
   return (
     <main className="space-y-4">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">PROFILE</p>
-        <h1 className="text-[28px] font-bold">Settings</h1>
+        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <h1 className="text-[28px] font-bold">{copy.settings.heading}</h1>
         {user ? <p className="text-[14px] text-[#A7B0BE]">{user.email}</p> : null}
       </header>
 
@@ -194,25 +197,25 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="space-y-3">
-        <p className="text-[16px] font-semibold">Default workout mode</p>
+        <p className="text-[16px] font-semibold">{copy.settings.defaultMode}</p>
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant={mode === "gym" ? "primary" : "secondary"}
             onClick={() => setMode("gym")}
           >
-            Gym
+            {copy.common.gym}
           </Button>
           <Button
             variant={mode === "home" ? "primary" : "secondary"}
             onClick={() => setMode("home")}
           >
-            Home
+            {copy.common.home}
           </Button>
         </div>
       </Card>
 
       <Card className="space-y-3">
-        <p className="text-[16px] font-semibold">Gym equipment</p>
+        <p className="text-[16px] font-semibold">{copy.settings.gymEquipment}</p>
         <div className="flex flex-wrap gap-2">
           {EQUIPMENT_OPTIONS.map((opt) => {
             const active = equipment.includes(opt.id);
@@ -236,13 +239,13 @@ export default function SettingsPage() {
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[16px] font-semibold">Home equipment</p>
+          <p className="text-[16px] font-semibold">{copy.settings.homeEquipment}</p>
           <button
             type="button"
             onClick={() => setHomeEquipment(["bodyweight"])}
             className="text-[12px] text-[#B8F34A] underline"
           >
-            Nothing (Bodyweight only)
+            {copy.settings.nothingBodyweight}
           </button>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -267,15 +270,15 @@ export default function SettingsPage() {
       </Card>
 
       <Button fullWidth disabled={saving} onClick={handleSave}>
-        {saving ? "Saving..." : "Save changes"}
+        {saving ? copy.common.saving : copy.settings.saveChangesBtn}
       </Button>
 
       <div className="space-y-2 pt-2">
         <Button fullWidth variant="secondary" onClick={handleLogout}>
-          Sign out
+          {copy.settings.signOutBtn}
         </Button>
         <Button fullWidth variant="danger" onClick={handleDeleteAccount}>
-          Delete account & data
+          {copy.settings.deleteAccountBtn}
         </Button>
       </div>
 

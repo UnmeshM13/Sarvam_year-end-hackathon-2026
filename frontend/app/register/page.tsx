@@ -7,9 +7,11 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { apiFetch, ApiError } from "@/lib/api";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { copy } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,11 +45,9 @@ export default function RegisterPage() {
   return (
     <main className="space-y-6 pt-10">
       <header className="space-y-2">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">GYM BUDDY</p>
-        <h1 className="text-[28px] font-bold">Create your account</h1>
-        <p className="text-[14px] text-[#A7B0BE]">
-          Aaj kya karna hai? Sign up to get safe, time-fitted gym plans.
-        </p>
+        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <h1 className="text-[28px] font-bold">{copy.auth.registerHeading}</h1>
+        <p className="text-[14px] text-[#A7B0BE]">{copy.auth.registerSubtitle}</p>
       </header>
 
       <Card>
@@ -82,7 +82,7 @@ export default function RegisterPage() {
           </label>
 
           <Button type="submit" fullWidth disabled={loading}>
-            {loading ? "Creating account..." : "Create account"}
+            {loading ? copy.common.loading : copy.auth.createAccountBtn}
           </Button>
         </form>
       </Card>

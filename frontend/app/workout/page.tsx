@@ -22,6 +22,7 @@ import {
 import { checkSafety, type SafetyResult } from "@/lib/safety/rules";
 import { loadLocalActiveWorkout, saveLocalActiveWorkout } from "@/lib/offline/storage";
 import { getLanguageOption, getReviewedSafetyCopy } from "@/lib/languages";
+import { useLanguage } from "@/components/LanguageProvider";
 
 interface PendingSet {
   exerciseId: string;
@@ -96,7 +97,7 @@ export default function WorkoutPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [safetyStop, setSafetyStop] = useState<SafetyResult | null>(null);
   const [restEndsAt, setRestEndsAt] = useState<string | null>(null);
-  const [userLanguage, setUserLanguage] = useState<string>("hinglish");
+  const { language: userLanguage, setLanguage: setGlobalLanguage, copy } = useLanguage();
   const [loading, setLoading] = useState(true);
 
   function restorePosition(w: WorkoutRecord) {
@@ -131,7 +132,7 @@ export default function WorkoutPage() {
     apiFetch<{ user: UserData }>("/api/me")
       .then((res) => {
         if (res.user?.profile?.language) {
-          setUserLanguage(res.user.profile.language);
+          setGlobalLanguage(res.user.profile.language, false);
         }
       })
       .catch(() => {});

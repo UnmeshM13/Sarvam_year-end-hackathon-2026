@@ -13,6 +13,7 @@ import {
   resolveCueForLanguage,
   resolveRepSpokenText,
 } from "@/lib/languages";
+import { useLanguage } from "@/components/LanguageProvider";
 import { PoseCameraController } from "@/lib/vision/camera";
 import { createEngineState } from "@/lib/vision/engine";
 import {
@@ -77,8 +78,8 @@ export default function ScanPage() {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [voiceCoach, setVoiceCoach] = useState(true);
   const voiceCoachRef = useRef(true);
-  const [userLanguage, setUserLanguage] = useState("hinglish");
-  const userLanguageRef = useRef("hinglish");
+  const { language: userLanguage, setLanguage: setGlobalLanguage, copy } = useLanguage();
+  const userLanguageRef = useRef(userLanguage);
   const lastSpokenAtRef = useRef(0);
   const lastSpokenCueRef = useRef("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -146,7 +147,7 @@ export default function ScanPage() {
           setHomeEq(res.user.profile.homeEquipment);
         }
         if (res.user?.profile?.language) {
-          setUserLanguage(res.user.profile.language);
+          setGlobalLanguage(res.user.profile.language, false);
         }
       })
       .catch(() => {});
@@ -395,8 +396,8 @@ export default function ScanPage() {
   return (
     <main className="space-y-4">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">CAMERA & CV</p>
-        <h1 className="text-[28px] font-bold">Scan & Form Coach</h1>
+        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <h1 className="text-[28px] font-bold">{copy.scan.heading}</h1>
       </header>
 
       <div className="grid grid-cols-2 gap-2">
@@ -404,7 +405,7 @@ export default function ScanPage() {
           variant={tab === "tracker" ? "primary" : "secondary"}
           onClick={() => setTab("tracker")}
         >
-          Form & Counter
+          {copy.scan.formTab}
         </Button>
         <Button
           variant={tab === "equipment" ? "primary" : "secondary"}
@@ -413,7 +414,7 @@ export default function ScanPage() {
             setTab("equipment");
           }}
         >
-          Equipment Scan
+          {copy.scan.equipmentTab}
         </Button>
       </div>
 

@@ -12,12 +12,14 @@ import { BottomNav } from "@/components/BottomNav";
 import { apiFetch, ApiError, type UserData, type WorkoutPlan, type WorkoutRecord } from "@/lib/api";
 import { checkSafety, type SafetyResult } from "@/lib/safety/rules";
 import { saveLocalActiveWorkout, loadLocalActiveWorkout } from "@/lib/offline/storage";
-import { getLanguageOption, getReviewedSafetyCopy } from "@/lib/languages";
+import { getLanguageOption, getReviewedSafetyCopy, LANGUAGE_OPTIONS } from "@/lib/languages";
+import { useLanguage } from "@/components/LanguageProvider";
 
 const TIME_OPTIONS = [10, 20, 30, 45, 60];
 
 export default function TodayPage() {
   const router = useRouter();
+  const { language, setLanguage, copy } = useLanguage();
   const [user, setUser] = useState<UserData | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [mode, setMode] = useState<"gym" | "home">("gym");
@@ -35,6 +37,9 @@ export default function TodayPage() {
         if (!active) return;
         setUser(res.user);
         setMode(res.user.profile?.mode === "home" ? "home" : "gym");
+        if (res.user.profile?.language) {
+          setLanguage(res.user.profile.language, false);
+        }
         setAuthChecked(true);
         return apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
           .then((wRes) => {
@@ -181,7 +186,7 @@ export default function TodayPage() {
   if (!authChecked) {
     return (
       <main className="pt-12 text-center text-[#A7B0BE] text-[16px]">
-        Loading Gym Buddy...
+        {copy.common.loading}
       </main>
     );
   }
@@ -202,12 +207,28 @@ export default function TodayPage() {
 
   return (
     <main className="space-y-5">
-      <header className="space-y-1 pt-2">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">GYM BUDDY</p>
-        <h1 className="text-[28px] font-bold leading-tight">Aaj Kya Karna Hai?</h1>
-        <p className="text-[14px] text-[#A7B0BE]">
-          {user ? `Hi ${user.email.split("@")[0]} — let’s fit a safe session into your time.` : "Make your first plan"}
-        </p>
+      <header className="space-y-1 pt-2 flex items-start justify-between gap-2">
+        <div>
+          <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+          <h1 className="text-[28px] font-bold leading-tight">{copy.today.heading}</h1>
+          <p className="text-[14px] text-[#A7B0BE]">
+            {user
+              ? `${copy.today.subtitlePrefix} ${user.email.split("@")[0]} — ${copy.today.subtitleDefault}`
+              : copy.today.subtitleDefault}
+          </p>
+        </div>
+        <select
+          aria-label="Language"
+          value={language}
+          onChange={(e) => setLanguage(e.target.value, true)}
+          className="min-h-[40px] max-w-[130px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[12px] text-[#F5F7FA]"
+        >
+          {LANGUAGE_OPTIONS.map((opt) => (
+            <option key={opt.code} value={opt.code}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
       </header>
 
       {notice ? <Alert variant="warning">{notice}</Alert> : null}
@@ -217,7 +238,7 @@ export default function TodayPage() {
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-[12px] font-bold uppercase text-[#B8F34A]">
-                Unfinished session ({resumable.status})
+                {copy.today.resumeTitle} ({resumable.status})
               </p>
               <h2 className="text-[18px] font-bold">
                 {resumable.plan?.title || `${resumable.minutesAvailable}-min Workout`}
@@ -229,18 +250,18 @@ export default function TodayPage() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={handleDiscard}>
-              Discard
+              {copy.today.discardBtn}
             </Button>
-            <Button onClick={handleResume}>Resume</Button>
+            <Button onClick={handleResume}>{copy.today.resumeBtn}</Button>
           </div>
         </Card>
       ) : null}
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[16px] font-semibold">Where are you training?</p>
+          <p className="text-[16px] font-semibold">{copy.today.whereTraining}</p>
           <Link href="/scan" className="text-[13px] text-[#B8F34A] underline">
-            Scan / edit gear
+            {copy.today.scanEditGear}
           </Link>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -248,24 +269,24 @@ export default function TodayPage() {
             variant={mode === "gym" ? "primary" : "secondary"}
             onClick={() => handleSwitchMode("gym")}
           >
-            Gym
+            {copy.common.gym}
           </Button>
           <Button
             variant={mode === "home" ? "primary" : "secondary"}
             onClick={() => handleSwitchMode("home")}
           >
-            Home
+            {copy.common.home}
           </Button>
         </div>
         <p className="text-[13px] text-[#A7B0BE]">
           {mode === "home"
-            ? `Home gear: ${(user?.profile?.homeEquipment || ["bodyweight"]).join(", ")}`
-            : `Gym gear: ${(user?.profile?.equipment || ["bodyweight"]).join(", ")}`}
+            ? `${copy.today.homeGearLabel}: ${(user?.profile?.homeEquipment || ["bodyweight"]).join(", ")}`
+            : `${copy.today.gymGearLabel}: ${(user?.profile?.equipment || ["bodyweight"]).join(", ")}`}
         </p>
       </Card>
 
       <Card className="space-y-3">
-        <p className="text-[16px] font-semibold">How much time do you have?</p>
+        <p className="text-[16px] font-semibold">{copy.today.howMuchTime}</p>
         <div className="grid grid-cols-5 gap-2">
           {TIME_OPTIONS.map((t) => (
             <button
@@ -283,17 +304,17 @@ export default function TodayPage() {
           ))}
         </div>
         <p className="text-[14px] text-[#A7B0BE]">
-          Warm-up, working sets, and rest will all fit inside {minutes} minutes.
+          {copy.today.timeHelper}
         </p>
       </Card>
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[16px] font-semibold">Any pain or discomfort today?</p>
-          {getLanguageOption(user?.profile?.language).voiceSafetyVerified ? (
+          <p className="text-[16px] font-semibold">{copy.today.anyPain}</p>
+          {getLanguageOption(language).voiceSafetyVerified ? (
             <MicButton
-              label="Speak"
-              languageCode={getLanguageOption(user?.profile?.language).sttCode}
+              label={copy.common.speak}
+              languageCode={getLanguageOption(language).sttCode}
               onTranscript={(t) => handlePainTextChange(t)}
               onFallbackMessage={(m) => setNotice(m)}
             />
@@ -309,33 +330,33 @@ export default function TodayPage() {
                   affectedAreas: [],
                   hideCalories: false,
                   seekMedicalHelp: true,
-                  message: getReviewedSafetyCopy(user?.profile?.language).stopBody,
+                  message: getReviewedSafetyCopy(language).stopBody,
                 })
               }
             >
-              Stop
+              {copy.common.stop}
             </Button>
           )}
         </div>
-        {!getLanguageOption(user?.profile?.language).voiceSafetyVerified ? (
+        {!getLanguageOption(language).voiceSafetyVerified ? (
           <Alert variant="warning">
-            {getReviewedSafetyCopy(user?.profile?.language).voiceSafetyUnavailable}
+            {getReviewedSafetyCopy(language).voiceSafetyUnavailable}
           </Alert>
         ) : null}
         <input
           type="text"
           value={painNote}
           onChange={(e) => handlePainTextChange(e.target.value)}
-          placeholder='e.g. "left shoulder sore" or leave blank'
+          placeholder={copy.today.painPlaceholder}
           className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px] text-[#F5F7FA] focus:border-[#B8F34A] focus:outline-none"
         />
         <p className="text-[12px] text-[#A7B0BE]">
-          Safety checks for chest pain, sharp pain, joint instability, or dizziness work offline.
+          {copy.today.offlineSafetyNote}
         </p>
       </Card>
 
       <Button fullWidth disabled={loading} onClick={handleMakePlan}>
-        {loading ? "Building your plan..." : `Build ${minutes}-min plan`}
+        {loading ? copy.today.buildingPlanBtn : `${copy.today.buildPlanBtn} (${minutes}m)`}
       </Button>
 
       <Button
@@ -343,7 +364,7 @@ export default function TodayPage() {
         fullWidth
         onClick={() => router.push("/workout")}
       >
-        Open active workout
+        {copy.today.openActiveBtn}
       </Button>
 
       <BottomNav />

@@ -7,9 +7,11 @@ import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { apiFetch, EQUIPMENT_OPTIONS, ApiError } from "@/lib/api";
 import { LANGUAGE_OPTIONS, getLanguageOption } from "@/lib/languages";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { setLanguage: setGlobalLanguage, copy } = useLanguage();
   const [isAdult, setIsAdult] = useState<boolean | null>(null);
   const [mode, setMode] = useState<"gym" | "home">("gym");
   const [goal, setGoal] = useState("general");
@@ -50,6 +52,7 @@ export default function OnboardingPage() {
 
     setSaving(true);
     try {
+      await setGlobalLanguage(language, false);
       await apiFetch("/api/me", {
         method: "PUT",
         body: JSON.stringify({
@@ -77,32 +80,32 @@ export default function OnboardingPage() {
   return (
     <main className="space-y-4 pt-4">
       <header className="space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">SETUP</p>
-        <h1 className="text-[28px] font-bold">Choose Gym or Home</h1>
-        <p className="text-[14px] text-[#A7B0BE]">Takes 20 seconds. You can switch anytime.</p>
+        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <h1 className="text-[28px] font-bold">{copy.onboarding.heading}</h1>
+        <p className="text-[14px] text-[#A7B0BE]">{copy.onboarding.subtitle}</p>
       </header>
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
       <Card className="space-y-3">
-        <p className="text-[16px] font-semibold">Are you 18 years or older?</p>
+        <p className="text-[16px] font-semibold">{copy.onboarding.adultQuestion}</p>
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant={isAdult === true ? "primary" : "secondary"}
             onClick={() => setIsAdult(true)}
           >
-            Yes, 18+
+            {copy.onboarding.yesAdult}
           </Button>
           <Button
             variant={isAdult === false ? "danger" : "secondary"}
             onClick={() => setIsAdult(false)}
           >
-            Under 18
+            {copy.onboarding.under18}
           </Button>
         </div>
         {isAdult === false ? (
-          <Alert variant="warning" title="Adults only">
-            Gym Buddy is designed for adults (18+). Please train with a qualified coach or parent/guardian in person.
+          <Alert variant="warning" title={copy.onboarding.adultsOnlyTitle}>
+            {copy.onboarding.adultsOnlyBody}
           </Alert>
         ) : null}
       </Card>
@@ -223,7 +226,7 @@ export default function OnboardingPage() {
           </Card>
 
           <Button fullWidth disabled={saving} onClick={handleSave}>
-            {saving ? "Saving..." : "Start training"}
+            {saving ? copy.common.saving : copy.onboarding.startTrainingBtn}
           </Button>
         </>
       ) : null}

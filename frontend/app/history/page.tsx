@@ -17,6 +17,7 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { BottomNav } from "@/components/BottomNav";
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   apiFetch,
   ApiError,
@@ -26,6 +27,7 @@ import {
 
 export default function HistoryPage() {
   const router = useRouter();
+  const { copy } = useLanguage();
   const [workouts, setWorkouts] = useState<WorkoutRecord[]>([]);
   const [progression, setProgression] = useState<ProgressionResponse | null>(null);
   const [selectedExId, setSelectedExId] = useState<string>("");
@@ -82,8 +84,8 @@ export default function HistoryPage() {
   return (
     <main className="space-y-4">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">PROGRESS</p>
-        <h1 className="text-[28px] font-bold">History</h1>
+        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <h1 className="text-[28px] font-bold">{copy.history.heading}</h1>
       </header>
 
       {progression?.comebackMode ? (

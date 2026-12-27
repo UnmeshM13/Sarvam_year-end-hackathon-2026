@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_Devanagari } from "next/font/google";
+import { LanguageProvider } from "@/components/LanguageProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -35,7 +36,7 @@ export default function RootLayout({
     <html lang="en" className={`${inter.variable} ${notoDevanagari.variable}`}>
       <body className="font-sans bg-[#0F1115] text-[#F5F7FA] antialiased">
         <div className="mx-auto min-h-screen max-w-[480px] px-4 pb-24 pt-4">
-          {children}
+          <LanguageProvider>{children}</LanguageProvider>
         </div>
       </body>
     </html>

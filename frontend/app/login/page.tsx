@@ -7,9 +7,11 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { apiFetch, ApiError, type UserData } from "@/lib/api";
+import { useLanguage } from "@/components/LanguageProvider";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { copy } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,9 +45,9 @@ export default function LoginPage() {
   return (
     <main className="space-y-6 pt-10">
       <header className="space-y-2">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">GYM BUDDY</p>
-        <h1 className="text-[28px] font-bold">Welcome back</h1>
-        <p className="text-[14px] text-[#A7B0BE]">Sign in to continue your training.</p>
+        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <h1 className="text-[28px] font-bold">{copy.auth.loginHeading}</h1>
+        <p className="text-[14px] text-[#A7B0BE]">{copy.auth.loginSubtitle}</p>
       </header>
 
       <Card>
@@ -79,7 +81,7 @@ export default function LoginPage() {
           </label>
 
           <Button type="submit" fullWidth disabled={loading}>
-            {loading ? "Signing in..." : "Sign in"}
+            {loading ? copy.common.loading : copy.auth.signInBtn}
           </Button>
         </form>
       </Card>
