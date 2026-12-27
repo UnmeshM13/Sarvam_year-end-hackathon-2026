@@ -112,6 +112,37 @@ export interface SetLogItem {
   createdAt?: string;
 }
 
+export interface WorkoutExerciseProgressStat {
+  exerciseId: string;
+  name: string;
+  sets: number;
+  plannedSets: number | null;
+  completedSets: number;
+  totalReps: number;
+  totalHoldSeconds: number;
+  topWeightKg: number;
+  previousTopWeightKg: number | null;
+  previousTotalReps: number | null;
+  previousTotalHoldSeconds: number | null;
+  weightDeltaKg: number | null;
+  repsDelta: number | null;
+  holdSecondsDelta: number | null;
+  status: "first_session" | "improved" | "dropped" | "same";
+}
+
+export interface WorkoutProgressStats {
+  computedAt: string;
+  totalSets: number;
+  exercises: WorkoutExerciseProgressStat[];
+}
+
+export interface WorkoutProgressNote {
+  text: string;
+  source: "sarvam" | "template";
+  language?: string;
+  updatedAt?: string;
+}
+
 export interface WorkoutRecord {
   _id: string;
   minutesAvailable: number;
@@ -128,6 +159,8 @@ export interface WorkoutRecord {
   stoppedReason?: string | null;
   equipmentUnavailable?: { equipment: string; expiresAt: string }[];
   sets?: SetLogItem[];
+  progressStats?: WorkoutProgressStats | null;
+  progressNote?: WorkoutProgressNote | null;
   createdAt: string;
   updatedAt?: string;
 }

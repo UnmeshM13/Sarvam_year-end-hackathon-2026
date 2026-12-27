@@ -100,6 +100,7 @@ router.get("/workouts/:id", requireAuth, requireRole("user", "admin"), workoutCo
 router.patch("/workouts/:id", requireAuth, requireRole("user", "admin"), workoutController.updateWorkout);
 router.post("/workouts/:id/sets", requireAuth, requireRole("user", "admin"), workoutController.addSetLog);
 router.patch("/workouts/:id/sets/:setId", requireAuth, requireRole("user", "admin"), workoutController.updateSetLog);
+router.delete("/workouts/:id/sets/:setId", requireAuth, requireRole("user", "admin"), workoutController.deleteSetLog);
 router.post("/workouts/:id/swaps", requireAuth, requireRole("user", "admin"), planController.getSwaps);
 
 // Progression & exercise history (own data only)

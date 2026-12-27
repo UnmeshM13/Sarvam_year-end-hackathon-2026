@@ -60,6 +60,14 @@ const workoutSchema = new mongoose.Schema(
       type: [equipmentUnavailableSchema],
       default: [],
     },
+    progressStats: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    progressNote: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,

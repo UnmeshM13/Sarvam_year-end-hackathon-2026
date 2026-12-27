@@ -228,6 +228,7 @@ test("Progression API: auth required, owner isolation, plan integration & RPE/RI
     userFindById: User.findById,
     userCreate: User.create,
     workoutFind: Workout.find,
+    workoutFindOne: Workout.findOne,
     workoutCreate: Workout.create,
     setLogFind: SetLog.find,
     setLogFindOneAndUpdate: SetLog.findOneAndUpdate,
@@ -260,6 +261,19 @@ test("Progression API: auth required, owner isolation, plan integration & RPE/RI
       sort() { return this; },
       limit() { return this; },
       lean: () => Promise.resolve(filtered),
+    };
+  };
+  Workout.findOne = (q) => {
+    const found =
+      workouts.find(
+        (w) => String(w._id) === String(q._id) && String(w.userId) === String(q.userId)
+      ) || null;
+    if (found && typeof found.save !== "function") {
+      found.save = async function save() { return this; };
+    }
+    return {
+      lean: () => Promise.resolve(found ? { ...found } : null),
+      then: (resolve, reject) => Promise.resolve(found).then(resolve, reject),
     };
   };
   Workout.create = async (data) => {
@@ -397,7 +411,7 @@ test("Progression API: auth required, owner isolation, plan integration & RPE/RI
     assert.equal(ownPatch.json.set.rir, 2);
   } finally {
     Object.assign(User, { findOne: orig.userFindOne, findById: orig.userFindById, create: orig.userCreate });
-    Object.assign(Workout, { find: orig.workoutFind, create: orig.workoutCreate });
+    Object.assign(Workout, { find: orig.workoutFind, findOne: orig.workoutFindOne, create: orig.workoutCreate });
     Object.assign(SetLog, { find: orig.setLogFind, findOneAndUpdate: orig.setLogFindOneAndUpdate });
     Object.assign(Exercise, { find: orig.exerciseFind });
     server.close();

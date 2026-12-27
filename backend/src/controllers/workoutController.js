@@ -2,6 +2,7 @@ const { z } = require("zod");
 const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const { checkSafety } = require("../safety/rules");
+const { computeAndAttachWorkoutProgress } = require("../services/progressNoteService");
 
 const createWorkoutSchema = z.object({
   minutesAvailable: z.number().int().min(1).max(180),
@@ -191,6 +192,7 @@ async function updateWorkout(req, res, next) {
       if (parsed.data.status === "done") {
         workout.completedAt = new Date();
         workout.equipmentUnavailable = [];
+        await computeAndAttachWorkoutProgress(workout, req.user.id);
       }
       if (parsed.data.status === "stopped") {
         workout.completedAt = new Date();
@@ -349,7 +351,40 @@ async function updateSetLog(req, res, next) {
       return res.status(404).json({ error: "Set not found" });
     }
 
-    return res.status(200).json({ set: setLog });
+    const workout = await Workout.findOne({ _id: req.params.id, userId: req.user.id });
+    if (workout && workout.status === "done") {
+      await computeAndAttachWorkoutProgress(workout, req.user.id);
+      await workout.save();
+    }
+
+    return res.status(200).json({ set: setLog, workout: workout || undefined });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteSetLog(req, res, next) {
+  try {
+    const deleted = await SetLog.findOneAndDelete({
+      _id: req.params.setId,
+      workoutId: req.params.id,
+      userId: req.user.id,
+    });
+    if (!deleted) {
+      return res.status(404).json({ error: "Set not found" });
+    }
+
+    const workout = await Workout.findOne({ _id: req.params.id, userId: req.user.id });
+    if (workout && workout.status === "done") {
+      await computeAndAttachWorkoutProgress(workout, req.user.id);
+      await workout.save();
+    }
+
+    return res.status(200).json({
+      ok: true,
+      deletedSetId: String(deleted._id),
+      workout: workout || undefined,
+    });
   } catch (err) {
     return next(err);
   }
@@ -363,4 +398,5 @@ module.exports = {
   updateWorkout,
   addSetLog,
   updateSetLog,
+  deleteSetLog,
 };

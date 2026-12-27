@@ -65,7 +65,7 @@ export default function HistoryPage() {
     .reverse()
     .map((w) => ({
       day: new Date(w.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
-      sets: w.sets?.length || 0,
+      sets: w.progressStats?.totalSets ?? w.sets?.length ?? 0,
     }));
 
   const selectedProgression =
@@ -254,9 +254,36 @@ export default function HistoryPage() {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}{" "}
-                      · {w.sets?.length || 0} sets · {w.minutesAvailable} min
+                      · {w.progressStats?.totalSets ?? w.sets?.length ?? 0} sets · {w.minutesAvailable} min
                       {w.plan?.comebackMode ? " · Comeback" : ""}
                     </p>
+                    {w.progressNote?.text ? (
+                      <p className="text-[13px] text-[#F5F7FA] bg-[#0F1115] border border-[#2C323D] rounded-[8px] px-2.5 py-1.5 mt-1">
+                        {w.progressNote.text}
+                      </p>
+                    ) : null}
+                    {w.progressStats?.exercises && w.progressStats.exercises.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {w.progressStats.exercises.map((ex) => (
+                          <span
+                            key={ex.exerciseId}
+                            className="rounded bg-[#0F1115] border border-[#2C323D] px-2 py-0.5 text-[11px] text-[#A7B0BE]"
+                          >
+                            {ex.name}: {ex.completedSets}
+                            {ex.plannedSets !== null ? `/${ex.plannedSets}` : ""} sets ·{" "}
+                            {ex.totalHoldSeconds > 0 ? `${ex.totalHoldSeconds}s` : `${ex.totalReps}r`}
+                            {ex.topWeightKg > 0 ? ` · ${ex.topWeightKg} kg` : ""}
+                            {ex.weightDeltaKg !== null && ex.weightDeltaKg !== 0
+                              ? ` (${ex.weightDeltaKg > 0 ? "+" : ""}${ex.weightDeltaKg} kg)`
+                              : ex.repsDelta !== null && ex.repsDelta !== 0
+                                ? ` (${ex.repsDelta > 0 ? "+" : ""}${ex.repsDelta}r)`
+                                : ex.holdSecondsDelta !== null && ex.holdSecondsDelta !== 0
+                                  ? ` (${ex.holdSecondsDelta > 0 ? "+" : ""}${ex.holdSecondsDelta}s)`
+                                  : ""}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </button>
 
                   {isExpanded ? (

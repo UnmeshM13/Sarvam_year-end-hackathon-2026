@@ -27,6 +27,14 @@ import {
   suggestMovementFromPose,
   type AutoRecognizeSuggestion,
 } from "@/lib/vision/autoRecognize";
+import {
+  createAutoSaveTracker,
+  evaluateAutoSetEnd,
+  evaluateStopCameraSave,
+  saveCameraSetWithAutoWorkout,
+  undoSavedCameraSet,
+  type PendingCameraSave,
+} from "@/lib/vision/autoSave";
 import type { RepEngineState } from "@/lib/vision/types";
 
 interface ScanItem {
@@ -76,6 +84,16 @@ export default function ScanPage() {
   const [manualReps, setManualReps] = useState("10");
   const [manualWeight, setManualWeight] = useState("");
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [savedUndo, setSavedUndo] = useState<{
+    workoutId: string;
+    setId: string;
+    label: string;
+  } | null>(null);
+  const [failedAutoSet, setFailedAutoSet] = useState<PendingCameraSave | null>(null);
+  const autoSaveTrackerRef = useRef(createAutoSaveTracker());
+  const selectedEntryRef = useRef(selectedEntry);
+  const manualWeightRef = useRef(manualWeight);
+  const gearTargetRef = useRef(gearTarget);
   const [voiceCoach, setVoiceCoach] = useState(true);
   const voiceCoachRef = useRef(true);
   const { language: userLanguage, setLanguage: setGlobalLanguage, copy } = useLanguage();
@@ -99,7 +117,16 @@ export default function ScanPage() {
 
   useEffect(() => {
     currentMovementRef.current = selectedEntry.movement;
-  }, [selectedEntry.movement]);
+    selectedEntryRef.current = selectedEntry;
+  }, [selectedEntry]);
+
+  useEffect(() => {
+    manualWeightRef.current = manualWeight;
+  }, [manualWeight]);
+
+  useEffect(() => {
+    gearTargetRef.current = gearTarget;
+  }, [gearTarget]);
 
   async function speakCoachCue(text: string, cueId: string) {
     if (!voiceCoachRef.current) return;
@@ -173,10 +200,81 @@ export default function ScanPage() {
     };
   }, []);
 
+  async function performCameraSetSave(
+    repsOrSeconds: number,
+    options: { retryPayload?: PendingCameraSave } = {}
+  ) {
+    setSavedMsg(null);
+    setSavedUndo(null);
+
+    const payload: PendingCameraSave = options.retryPayload || {
+      entry: selectedEntryRef.current,
+      repsOrSeconds,
+      weightInput: manualWeightRef.current,
+      mode: gearTargetRef.current,
+      clientEventId:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `cam-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    };
+
+    autoSaveTrackerRef.current = { ...autoSaveTrackerRef.current, inFlight: true };
+    const outcome = await saveCameraSetWithAutoWorkout(payload);
+    autoSaveTrackerRef.current = { ...autoSaveTrackerRef.current, inFlight: false };
+
+    if (!outcome.ok) {
+      setFailedAutoSet(outcome.retryPayload);
+      setSavedMsg(outcome.error);
+      return;
+    }
+
+    setFailedAutoSet(null);
+    saveLocalActiveWorkout(outcome.workout);
+    if (payload.entry.trackingMode !== "manual_only") {
+      controllerRef.current?.reset();
+    }
+
+    const label = outcome.isHold
+      ? `Saved ${outcome.repsOrSeconds}s hold for ${payload.entry.name} (Set ${outcome.set.setNo}).`
+      : `Saved ${outcome.repsOrSeconds} reps for ${payload.entry.name} (Set ${outcome.set.setNo}).`;
+    setSavedMsg(label);
+    if (outcome.set._id) {
+      setSavedUndo({
+        workoutId: outcome.workout._id,
+        setId: outcome.set._id,
+        label,
+      });
+    }
+  }
+
+  async function handleUndoSavedSet() {
+    if (!savedUndo) return;
+    const target = savedUndo;
+    const res = await undoSavedCameraSet(target.workoutId, target.setId);
+    if (!res.ok) {
+      setSavedMsg(res.error || "Could not undo saved set.");
+      return;
+    }
+    setSavedUndo(null);
+    setSavedMsg("Undid last saved set.");
+  }
+
   function getController(): PoseCameraController {
     if (!controllerRef.current) {
       controllerRef.current = new PoseCameraController(activeConfig, {
-        onState: (next) => setEngineState(next),
+        onState: (next) => {
+          setEngineState(next);
+          const evalRes = evaluateAutoSetEnd(
+            autoSaveTrackerRef.current,
+            next,
+            selectedEntryRef.current.trackingMode,
+            Date.now()
+          );
+          autoSaveTrackerRef.current = evalRes.nextTracker;
+          if (evalRes.shouldSave) {
+            void performCameraSetSave(evalRes.amount);
+          }
+        },
         onRepCompleted: (count) => {
           const repSpeech = resolveRepSpokenText(count, userLanguageRef.current);
           if (repSpeech.shouldSpeak && repSpeech.text) {
@@ -304,8 +402,16 @@ export default function ScanPage() {
   }
 
   function stopCamera() {
+    const active = controllerRef.current?.isActive();
+    const lastState = controllerRef.current?.getState();
     controllerRef.current?.stop();
     setCameraActive(false);
+    if (active && lastState && !autoSaveTrackerRef.current.inFlight) {
+      const onStop = evaluateStopCameraSave(lastState, selectedEntryRef.current.trackingMode);
+      if (onStop.shouldSave) {
+        void performCameraSetSave(onStop.amount);
+      }
+    }
   }
 
   async function startCamera() {
@@ -335,62 +441,14 @@ export default function ScanPage() {
   }
 
   async function saveLoggedSet() {
-    setSavedMsg(null);
     const isManual = selectedEntry.trackingMode === "manual_only";
     const isHold = selectedEntry.trackingMode === "timed_hold";
-
     const repsOrSeconds = isManual
       ? Number(manualReps) || 0
       : isHold
         ? engineState.holdSeconds
         : engineState.count;
-
-    const built = buildCameraSetPayload({
-      entry: selectedEntry,
-      repsOrSeconds,
-      weightInput: manualWeight,
-    });
-    if (!built.ok) {
-      setSavedMsg(built.error);
-      return;
-    }
-
-    const weightValue = built.weightKg;
-
-    try {
-      const active = await apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active");
-      if (!active.workout) {
-        setSavedMsg("Start a workout on Today first to save this set.");
-        return;
-      }
-      const setNo =
-        (active.workout.sets || []).filter((s) => s.exerciseId === selectedEntry.slug).length + 1;
-      const clientEventId =
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `cam-${Date.now()}`;
-      const res = await apiFetch<{ set: SetLogItem }>(`/api/workouts/${active.workout._id}/sets`, {
-        method: "POST",
-        body: JSON.stringify({
-          exerciseId: selectedEntry.slug,
-          setNo,
-          weightKg: weightValue,
-          ...(built.durationSeconds !== undefined
-            ? { durationSeconds: built.durationSeconds }
-            : { reps: built.reps }),
-          clientEventId,
-        }),
-      });
-      const updatedSets = [...(active.workout.sets || []), res.set];
-      saveLocalActiveWorkout({ ...active.workout, sets: updatedSets });
-      setSavedMsg(
-        built.durationSeconds !== undefined
-          ? `Saved ${built.durationSeconds}s hold for ${selectedEntry.name} (Set ${setNo}).`
-          : `Saved ${built.reps} reps for ${selectedEntry.name} (Set ${setNo}).`
-      );
-    } catch {
-      setSavedMsg("Could not save set. Sign in and try again.");
-    }
+    await performCameraSetSave(repsOrSeconds);
   }
 
   return (
@@ -600,7 +658,39 @@ export default function ScanPage() {
           ) : null}
 
           {cvError ? <Alert variant="warning">{cvError}</Alert> : null}
-          {savedMsg ? <Alert variant="info">{savedMsg}</Alert> : null}
+          {savedMsg ? (
+            <Alert variant={failedAutoSet ? "danger" : "info"}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>{savedMsg}</span>
+                {savedUndo ? (
+                  <Button variant="secondary" className="min-h-[40px] px-3 py-1.5 text-[13px]" onClick={handleUndoSavedSet}>
+                    Undo
+                  </Button>
+                ) : null}
+                {failedAutoSet ? (
+                  <div className="flex gap-2">
+                    <Button
+                      variant="primary"
+                      className="min-h-[40px] px-3 py-1.5 text-[13px]"
+                      onClick={() => performCameraSetSave(failedAutoSet.repsOrSeconds, { retryPayload: failedAutoSet })}
+                    >
+                      Retry Save
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="min-h-[40px] px-3 py-1.5 text-[13px]"
+                      onClick={() => {
+                        setFailedAutoSet(null);
+                        setSavedMsg(null);
+                      }}
+                    >
+                      Discard
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </Alert>
+          ) : null}
 
           {selectedEntry.trackingMode === "manual_only" ? (
             <Card className="space-y-3">
@@ -800,7 +890,7 @@ export default function ScanPage() {
               </label>
 
               <p className="text-[12px] text-[#A7B0BE]">
-                Runs on-device with MediaPipe. Video never leaves your device.
+                Auto-save rule: reps auto-save 3.5s after you step out of frame (or on Stop Camera). Timed holds (≥2s) auto-save 3s after ending the hold (or on Stop Camera). Video stays on your device.
               </p>
             </Card>
           )}
