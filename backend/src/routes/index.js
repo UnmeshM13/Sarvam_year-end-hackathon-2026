@@ -13,6 +13,7 @@ const progressionController = require("../controllers/progressionController");
 const scanController = require("../controllers/scanController");
 const consistencyController = require("../controllers/consistencyController");
 const dietController = require("../controllers/dietController");
+const reminderController = require("../controllers/reminderController");
 
 const router = express.Router();
 
@@ -114,5 +115,14 @@ router.get("/consistency", requireAuth, requireRole("user", "admin"), consistenc
 router.get("/diet/foods", requireAuth, requireRole("user", "admin"), dietController.getDietFoods);
 router.put("/diet/prices", requireAuth, requireRole("user", "admin"), dietController.updateLocalPrices);
 router.post("/diet/plan", requireAuth, requireRole("user", "admin"), aiLimiter, dietController.generateBudgetDietPlan);
+
+// In-app reminders & opt-in missed-workout voice calls
+router.get("/reminders", requireAuth, requireRole("user", "admin"), reminderController.getReminders);
+router.put("/reminders/settings", requireAuth, requireRole("user", "admin"), reminderController.updateReminderSettings);
+router.post("/reminders/:id/dismiss", requireAuth, requireRole("user", "admin"), reminderController.dismissReminder);
+router.post("/reminders/phone/request-otp", requireAuth, requireRole("user", "admin"), authLimiter, reminderController.requestPhoneOtp);
+router.post("/reminders/phone/verify-otp", requireAuth, requireRole("user", "admin"), authLimiter, reminderController.verifyPhoneOtp);
+router.post("/reminders/voice-webhook", requireAuth, requireRole("user", "admin"), reminderController.handleVoiceWebhook);
+router.post("/internal/reminders/sweep", reminderController.runReminderSweep);
 
 module.exports = router;

@@ -63,6 +63,14 @@ const profileSchema = new mongoose.Schema(
       of: Number,
       default: () => ({}),
     },
+    callSettings: {
+      inAppRemindersEnabled: { type: Boolean, default: true },
+      voiceCallsEnabled: { type: Boolean, default: false },
+      phoneNumber: { type: String, default: null },
+      phoneVerified: { type: Boolean, default: false },
+      otpCodeHash: { type: String, default: null },
+      otpExpiresAt: { type: Date, default: null },
+    },
   },
   { _id: false }
 );

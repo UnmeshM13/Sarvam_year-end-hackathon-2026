@@ -40,6 +40,9 @@ export default function TodayPage() {
   const [voiceDraft, setVoiceDraft] = useState<VoiceStartDraft | null>(null);
   const [builtPlanPreview, setBuiltPlanPreview] = useState<WorkoutPlan | null>(null);
   const [consistency, setConsistency] = useState<ConsistencySummary | null>(null);
+  const [inAppReminders, setInAppReminders] = useState<
+    { _id: string; message: string; missedDateKey: string }[]
+  >([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -56,6 +59,15 @@ export default function TodayPage() {
         apiFetch<ConsistencySummary>("/api/consistency")
           .then((c) => {
             if (active) setConsistency(c);
+          })
+          .catch(() => {});
+        apiFetch<{ activeInAppReminders: { _id: string; message: string; missedDateKey: string }[] }>(
+          "/api/reminders"
+        )
+          .then((r) => {
+            if (active && Array.isArray(r.activeInAppReminders)) {
+              setInAppReminders(r.activeInAppReminders);
+            }
           })
           .catch(() => {});
         return apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
@@ -365,6 +377,43 @@ export default function TodayPage() {
           </Button>
         </Card>
       ) : null}
+
+      {inAppReminders.map((rem) => (
+        <Alert key={rem._id} variant="info" title="Friendly check-in">
+          <p className="mb-2">{rem.message}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="primary"
+              disabled={loading}
+              onClick={() => {
+                setMinutes(10);
+                void handleMakePlan({
+                  mode,
+                  minutesAvailable: 10,
+                  equipment:
+                    mode === "home"
+                      ? user?.profile?.homeEquipment || ["bodyweight"]
+                      : user?.profile?.equipment || ["bodyweight"],
+                  painNote: "",
+                });
+              }}
+            >
+              10-min easy start
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                setInAppReminders((prev) => prev.filter((x) => x._id !== rem._id));
+                await apiFetch(`/api/reminders/${rem._id}/dismiss`, { method: "POST" }).catch(
+                  () => {}
+                );
+              }}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </Alert>
+      ))}
 
       {consistency ? (
         <Card className="space-y-2 border-[#2C323D]">
