@@ -407,6 +407,19 @@ export default function TodayPage() {
         </Card>
       ) : null}
 
+      <div className="grid grid-cols-2 gap-2">
+        <Link href="/diet">
+          <Button fullWidth variant="secondary">
+            Budget Diet Plan
+          </Button>
+        </Link>
+        <Link href="/settings">
+          <Button fullWidth variant="secondary">
+            Schedule &amp; Gear
+          </Button>
+        </Link>
+      </div>
+
       {builtPlanPreview ? (
         <Card className="border-[#B8F34A] space-y-3">
           <p className="text-[12px] font-bold uppercase text-[#B8F34A]">

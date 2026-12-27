@@ -12,6 +12,7 @@ const voiceController = require("../controllers/voiceController");
 const progressionController = require("../controllers/progressionController");
 const scanController = require("../controllers/scanController");
 const consistencyController = require("../controllers/consistencyController");
+const dietController = require("../controllers/dietController");
 
 const router = express.Router();
 
@@ -108,5 +109,10 @@ router.post("/workouts/:id/swaps", requireAuth, requireRole("user", "admin"), pl
 router.get("/progression", requireAuth, requireRole("user", "admin"), progressionController.getUserProgression);
 router.get("/progression/:exerciseId", requireAuth, requireRole("user", "admin"), progressionController.getExerciseProgression);
 router.get("/consistency", requireAuth, requireRole("user", "admin"), consistencyController.getConsistency);
+
+// Budget diet plan (adults only, user-private local prices)
+router.get("/diet/foods", requireAuth, requireRole("user", "admin"), dietController.getDietFoods);
+router.put("/diet/prices", requireAuth, requireRole("user", "admin"), dietController.updateLocalPrices);
+router.post("/diet/plan", requireAuth, requireRole("user", "admin"), aiLimiter, dietController.generateBudgetDietPlan);
 
 module.exports = router;

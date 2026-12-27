@@ -52,6 +52,17 @@ const profileSchema = new mongoose.Schema(
       type: String,
       default: "Asia/Kolkata",
     },
+    dietPlanPrefs: {
+      monthlyBudgetInr: { type: Number, default: 3000 },
+      city: { type: String, default: "" },
+      allergies: { type: [String], default: [] },
+      bodyWeightKg: { type: Number, default: null },
+    },
+    localFoodPrices: {
+      type: Map,
+      of: Number,
+      default: () => ({}),
+    },
   },
   { _id: false }
 );
