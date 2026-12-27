@@ -42,6 +42,16 @@ textarea {
   font-family: inherit;
 }
 
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid #B8F34A;
+  outline-offset: 2px;
+}
+
 .tap-target {
   min-height: 48px;
 }

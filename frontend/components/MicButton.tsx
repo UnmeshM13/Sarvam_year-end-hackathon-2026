@@ -181,6 +181,7 @@ export function MicButton({
       disabled={disabled || busy}
       onClick={recording ? stopRecording : startRecording}
       aria-pressed={recording}
+      aria-label={busy ? "Transcribing voice" : recording ? "Stop microphone recording" : label}
     >
       {busy ? "Listening..." : recording ? "Stop Mic" : label}
     </Button>

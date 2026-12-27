@@ -28,6 +28,7 @@ export function BottomNav() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={active ? "page" : undefined}
               className={`min-h-[48px] rounded-[12px] flex items-center justify-center text-[13px] font-medium transition ${
                 active
                   ? "bg-[#1A1E26] text-[#B8F34A] border border-[#2C323D]"

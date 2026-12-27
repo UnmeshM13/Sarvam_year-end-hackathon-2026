@@ -93,6 +93,7 @@ export default function WorkoutPage() {
   const [pendingSet, setPendingSet] = useState<PendingSet | null>(null);
   const [pendingCorrection, setPendingCorrection] = useState<PendingCorrection | null>(null);
   const [savingSet, setSavingSet] = useState(false);
+  const [setSaveError, setSetSaveError] = useState<string | null>(null);
   const [swaps, setSwaps] = useState<SwapOption[] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [safetyStop, setSafetyStop] = useState<SafetyResult | null>(null);
@@ -449,6 +450,7 @@ export default function WorkoutPage() {
   async function confirmAndSaveSet() {
     if (!pendingSet || !workout || savingSet) return;
     setSavingSet(true);
+    setSetSaveError(null);
     const setNo =
       sets.filter((s) => s.exerciseId === pendingSet.exerciseId).length + 1;
 
@@ -480,14 +482,20 @@ export default function WorkoutPage() {
         exerciseState: { ...(workout.exerciseState || {}), selectedIdx, effortPromptedIds: nextPrompted },
       });
       setPendingSet(null);
+      setSetSaveError(null);
       setVoiceText("");
       setRirInput("");
       setRpeInput("");
       if (currentExercise) {
         handleStartRest(currentExercise.restSeconds);
       }
-    } catch {
-      setNotice("Could not save set to server. Tap Confirm & Save again to retry safely (no duplicate).");
+    } catch (err) {
+      const msg =
+        err instanceof ApiError && err.message
+          ? `${err.message} Tap Retry Save safely (no duplicate).`
+          : "Could not save set to server. Tap Retry Save safely (no duplicate).";
+      setSetSaveError(msg);
+      setNotice(msg);
     } finally {
       setSavingSet(false);
     }
@@ -501,6 +509,7 @@ export default function WorkoutPage() {
       return;
     }
     setSavingSet(true);
+    setSetSaveError(null);
     try {
       const res = await apiFetch<{ set: SetLogItem }>(
         `/api/workouts/${workout._id}/sets/${pendingCorrection.setId}`,
@@ -520,10 +529,16 @@ export default function WorkoutPage() {
       setSets(updated);
       saveLocalActiveWorkout({ ...workout, sets: updated });
       setPendingCorrection(null);
+      setSetSaveError(null);
       setVoiceText("");
       setNotice(`Updated Set ${pendingCorrection.setNo}.`);
-    } catch {
-      setNotice("Could not update set. Please retry.");
+    } catch (err) {
+      const msg =
+        err instanceof ApiError && err.message
+          ? `${err.message} Tap Confirm & Apply to retry.`
+          : "Could not update set. Tap Confirm & Apply to retry.";
+      setSetSaveError(msg);
+      setNotice(msg);
     } finally {
       setSavingSet(false);
     }
@@ -691,17 +706,18 @@ export default function WorkoutPage() {
         </ul>
       </Card>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Workout exercises">
         {exercises.map((ex, i) => (
           <button
             key={`${ex.exerciseId}-${i}`}
             type="button"
+            aria-pressed={i === selectedIdx}
             onClick={() => {
               setSelectedIdx(i);
               setSwaps(null);
               persistPosition(i);
             }}
-            className={`min-h-[48px] shrink-0 rounded-[12px] border px-3 text-[14px] font-medium ${
+            className={`min-h-[48px] shrink-0 rounded-[12px] border px-3 text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8F34A] ${
               i === selectedIdx
                 ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
                 : "border-[#2C323D] bg-[#1A1E26] text-[#F5F7FA]"
@@ -970,12 +986,20 @@ export default function WorkoutPage() {
               />
             </label>
           </div>
+          {setSaveError ? <Alert variant="danger">{setSaveError}</Alert> : null}
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" disabled={savingSet} onClick={() => setPendingSet(null)}>
+            <Button
+              variant="secondary"
+              disabled={savingSet}
+              onClick={() => {
+                setPendingSet(null);
+                setSetSaveError(null);
+              }}
+            >
               Cancel
             </Button>
             <Button disabled={savingSet} onClick={confirmAndSaveSet}>
-              {savingSet ? "Saving..." : "Confirm & Save"}
+              {savingSet ? "Saving..." : setSaveError ? "Retry Save" : "Confirm & Save"}
             </Button>
           </div>
         </Card>
@@ -1031,16 +1055,20 @@ export default function WorkoutPage() {
               />
             </label>
           </div>
+          {setSaveError ? <Alert variant="danger">{setSaveError}</Alert> : null}
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="secondary"
               disabled={savingSet}
-              onClick={() => setPendingCorrection(null)}
+              onClick={() => {
+                setPendingCorrection(null);
+                setSetSaveError(null);
+              }}
             >
               Cancel
             </Button>
             <Button disabled={savingSet} onClick={confirmAndApplyCorrection}>
-              {savingSet ? "Updating..." : "Update set"}
+              {savingSet ? "Updating..." : setSaveError ? "Retry Update" : "Update set"}
             </Button>
           </div>
         </Card>
