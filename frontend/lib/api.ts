@@ -8,6 +8,32 @@ export interface UserProfile {
   homeEquipment?: string[];
   hideCalories: boolean;
   beginnerMode: boolean;
+  workoutDays?: string[];
+  preferredTime?: string;
+  timezone?: string;
+}
+
+export interface ConsistencySummary {
+  schedule: {
+    workoutDays: string[];
+    preferredTime: string;
+    timezone: string;
+  };
+  weeklyGoal: number;
+  thisWeek: {
+    completed: number;
+    goal: number;
+    remaining: number;
+  };
+  streakWorkouts: number;
+  streakDays: number;
+  missedWeek: boolean;
+  easierRestart: {
+    active: boolean;
+    suggestedMinutes: number | null;
+    headline: string | null;
+    message: string | null;
+  };
 }
 
 export interface UserData {

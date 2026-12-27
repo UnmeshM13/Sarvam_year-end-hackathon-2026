@@ -9,7 +9,7 @@ import { Alert } from "@/components/Alert";
 import { MicButton } from "@/components/MicButton";
 import { SafetyStopOverlay } from "@/components/SafetyStopOverlay";
 import { BottomNav } from "@/components/BottomNav";
-import { apiFetch, ApiError, EQUIPMENT_OPTIONS, type UserData, type WorkoutPlan, type WorkoutRecord } from "@/lib/api";
+import { apiFetch, ApiError, EQUIPMENT_OPTIONS, type ConsistencySummary, type UserData, type WorkoutPlan, type WorkoutRecord } from "@/lib/api";
 import { checkSafety, type SafetyResult } from "@/lib/safety/rules";
 import { saveLocalActiveWorkout, loadLocalActiveWorkout } from "@/lib/offline/storage";
 import { getLanguageOption, getReviewedSafetyCopy, LANGUAGE_OPTIONS } from "@/lib/languages";
@@ -39,6 +39,7 @@ export default function TodayPage() {
   const [voiceStartInput, setVoiceStartInput] = useState("");
   const [voiceDraft, setVoiceDraft] = useState<VoiceStartDraft | null>(null);
   const [builtPlanPreview, setBuiltPlanPreview] = useState<WorkoutPlan | null>(null);
+  const [consistency, setConsistency] = useState<ConsistencySummary | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -52,6 +53,11 @@ export default function TodayPage() {
           setLanguage(res.user.profile.language, false);
         }
         setAuthChecked(true);
+        apiFetch<ConsistencySummary>("/api/consistency")
+          .then((c) => {
+            if (active) setConsistency(c);
+          })
+          .catch(() => {});
         return apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
           .then((wRes) => {
             if (!active) return;
@@ -357,6 +363,47 @@ export default function TodayPage() {
           >
             Reset demo data
           </Button>
+        </Card>
+      ) : null}
+
+      {consistency ? (
+        <Card className="space-y-2 border-[#2C323D]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[14px] font-semibold text-[#F5F7FA]">
+              Weekly goal: {consistency.thisWeek.completed} / {consistency.thisWeek.goal} workouts
+            </p>
+            <span className="rounded bg-[#192413] border border-[#B8F34A]/50 px-2 py-0.5 text-[12px] font-semibold text-[#B8F34A]">
+              {consistency.streakWorkouts}-workout streak
+            </span>
+          </div>
+          <p className="text-[12px] text-[#A7B0BE]">
+            Planned days: {consistency.schedule.workoutDays.map((d) => d.toUpperCase()).join(", ")} ·{" "}
+            {consistency.schedule.preferredTime} ({consistency.schedule.timezone}) · Planned rest days don&apos;t break your streak.
+          </p>
+          {consistency.easierRestart.active ? (
+            <Alert variant="info" title={consistency.easierRestart.headline || "Welcome back"}>
+              <p className="mb-2">{consistency.easierRestart.message}</p>
+              <Button
+                fullWidth
+                variant="secondary"
+                disabled={loading}
+                onClick={() => {
+                  setMinutes(10);
+                  void handleMakePlan({
+                    mode,
+                    minutesAvailable: 10,
+                    equipment:
+                      mode === "home"
+                        ? user?.profile?.homeEquipment || ["bodyweight"]
+                        : user?.profile?.equipment || ["bodyweight"],
+                    painNote: "",
+                  });
+                }}
+              >
+                Start 10-min easy restart
+              </Button>
+            </Alert>
+          ) : null}
         </Card>
       ) : null}
 

@@ -11,6 +11,7 @@ const workoutController = require("../controllers/workoutController");
 const voiceController = require("../controllers/voiceController");
 const progressionController = require("../controllers/progressionController");
 const scanController = require("../controllers/scanController");
+const consistencyController = require("../controllers/consistencyController");
 
 const router = express.Router();
 
@@ -106,5 +107,6 @@ router.post("/workouts/:id/swaps", requireAuth, requireRole("user", "admin"), pl
 // Progression & exercise history (own data only)
 router.get("/progression", requireAuth, requireRole("user", "admin"), progressionController.getUserProgression);
 router.get("/progression/:exerciseId", requireAuth, requireRole("user", "admin"), progressionController.getExerciseProgression);
+router.get("/consistency", requireAuth, requireRole("user", "admin"), consistencyController.getConsistency);
 
 module.exports = router;

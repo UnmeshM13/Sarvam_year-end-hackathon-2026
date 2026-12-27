@@ -23,6 +23,9 @@ export default function SettingsPage() {
   const [homeEquipment, setHomeEquipment] = useState<string[]>(["bodyweight"]);
   const [beginnerMode, setBeginnerMode] = useState(false);
   const [hideCalories, setHideCalories] = useState(false);
+  const [workoutDays, setWorkoutDays] = useState<string[]>(["mon", "wed", "fri"]);
+  const [preferredTime, setPreferredTime] = useState("18:00");
+  const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -40,6 +43,15 @@ export default function SettingsPage() {
         setHomeEquipment(p.homeEquipment || ["bodyweight"]);
         setBeginnerMode(Boolean(p.beginnerMode));
         setHideCalories(Boolean(p.hideCalories));
+        if (Array.isArray(p.workoutDays) && p.workoutDays.length > 0) {
+          setWorkoutDays(p.workoutDays);
+        }
+        if (p.preferredTime) setPreferredTime(p.preferredTime);
+        if (p.timezone) {
+          setTimezone(p.timezone);
+        } else if (typeof Intl !== "undefined") {
+          setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata");
+        }
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) {
@@ -61,6 +73,15 @@ export default function SettingsPage() {
     }
   }
 
+  function toggleWorkoutDay(dayId: string) {
+    setWorkoutDays((prev) => {
+      if (prev.includes(dayId)) {
+        return prev.length > 1 ? prev.filter((d) => d !== dayId) : prev;
+      }
+      return [...prev, dayId];
+    });
+  }
+
   async function handleSave() {
     setMessage(null);
     setError(null);
@@ -78,6 +99,9 @@ export default function SettingsPage() {
           homeEquipment,
           beginnerMode,
           hideCalories,
+          workoutDays,
+          preferredTime,
+          timezone,
         }),
       });
       setMessage("Settings saved.");
@@ -298,6 +322,75 @@ export default function SettingsPage() {
               </button>
             );
           })}
+        </div>
+      </Card>
+
+      <Card className="space-y-3">
+        <p className="text-[16px] font-semibold">Workout schedule &amp; consistency</p>
+        <p className="text-[12px] text-[#A7B0BE]">
+          Pick your workout days. Unselected days are planned rest days and will never break your streak.
+        </p>
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+          {[
+            { id: "mon", label: "Mon" },
+            { id: "tue", label: "Tue" },
+            { id: "wed", label: "Wed" },
+            { id: "thu", label: "Thu" },
+            { id: "fri", label: "Fri" },
+            { id: "sat", label: "Sat" },
+            { id: "sun", label: "Sun" },
+          ].map((d) => {
+            const active = workoutDays.includes(d.id);
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => toggleWorkoutDay(d.id)}
+                className={`min-h-[48px] rounded-[12px] border text-[14px] font-semibold ${
+                  active
+                    ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
+                    : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+                }`}
+              >
+                {d.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block space-y-1">
+            <span className="text-[13px] text-[#A7B0BE]">Preferred time</span>
+            <input
+              type="time"
+              value={preferredTime}
+              onChange={(e) => setPreferredTime(e.target.value)}
+              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[13px] text-[#A7B0BE]">Time zone</span>
+            <select
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[15px]"
+            >
+              {Array.from(
+                new Set([
+                  timezone,
+                  "Asia/Kolkata",
+                  "Asia/Dubai",
+                  "Asia/Singapore",
+                  "Europe/London",
+                  "America/New_York",
+                  "America/Los_Angeles",
+                ])
+              ).map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </Card>
 

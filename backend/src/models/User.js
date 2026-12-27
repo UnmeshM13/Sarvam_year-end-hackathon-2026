@@ -40,6 +40,18 @@ const profileSchema = new mongoose.Schema(
     },
     hideCalories: { type: Boolean, default: false },
     beginnerMode: { type: Boolean, default: false },
+    workoutDays: {
+      type: [String],
+      default: ["mon", "wed", "fri"],
+    },
+    preferredTime: {
+      type: String,
+      default: "18:00",
+    },
+    timezone: {
+      type: String,
+      default: "Asia/Kolkata",
+    },
   },
   { _id: false }
 );

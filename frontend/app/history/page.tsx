@@ -21,6 +21,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import {
   apiFetch,
   ApiError,
+  type ConsistencySummary,
   type ProgressionResponse,
   type WorkoutRecord,
 } from "@/lib/api";
@@ -30,6 +31,7 @@ export default function HistoryPage() {
   const { copy } = useLanguage();
   const [workouts, setWorkouts] = useState<WorkoutRecord[]>([]);
   const [progression, setProgression] = useState<ProgressionResponse | null>(null);
+  const [consistency, setConsistency] = useState<ConsistencySummary | null>(null);
   const [selectedExId, setSelectedExId] = useState<string>("");
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,8 +41,9 @@ export default function HistoryPage() {
     Promise.all([
       apiFetch<{ workouts: WorkoutRecord[] }>("/api/workouts"),
       apiFetch<ProgressionResponse>("/api/progression").catch(() => null),
+      apiFetch<ConsistencySummary>("/api/consistency").catch(() => null),
     ])
-      .then(([wRes, pRes]) => {
+      .then(([wRes, pRes, cRes]) => {
         setWorkouts(wRes.workouts || []);
         if (pRes) {
           setProgression(pRes);
@@ -48,6 +51,7 @@ export default function HistoryPage() {
             setSelectedExId(pRes.exercises[0].exerciseId);
           }
         }
+        if (cRes) setConsistency(cRes);
         setLoading(false);
       })
       .catch((err) => {
@@ -87,6 +91,32 @@ export default function HistoryPage() {
         <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.history.heading}</h1>
       </header>
+
+      {consistency ? (
+        <Card className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[15px] font-semibold">
+              This week: {consistency.thisWeek.completed} / {consistency.thisWeek.goal} workouts
+            </p>
+            <span className="rounded bg-[#192413] border border-[#B8F34A]/50 px-2 py-0.5 text-[12px] font-semibold text-[#B8F34A]">
+              {consistency.streakWorkouts}-workout streak
+            </span>
+          </div>
+          <p className="text-[12px] text-[#A7B0BE]">
+            Planned rest days never break your streak.
+          </p>
+          {consistency.easierRestart.active ? (
+            <Alert variant="info" title={consistency.easierRestart.headline || "Easy restart"}>
+              <p className="mb-2">{consistency.easierRestart.message}</p>
+              <Link href="/">
+                <Button fullWidth variant="secondary">
+                  Plan an easy 10-min restart
+                </Button>
+              </Link>
+            </Alert>
+          ) : null}
+        </Card>
+      ) : null}
 
       {progression?.comebackMode ? (
         <Alert variant="success" title="Comeback mode active">

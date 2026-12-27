@@ -17,6 +17,17 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+const VALID_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+
+function isValidTimeZone(tz) {
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const profileUpdateSchema = z.object({
   isAdult: z.boolean().optional(),
   mode: z.enum(["gym", "home"]).optional(),
@@ -33,6 +44,22 @@ const profileUpdateSchema = z.object({
     .optional(),
   hideCalories: z.boolean().optional(),
   beginnerMode: z.boolean().optional(),
+  workoutDays: z
+    .array(z.enum(VALID_DAYS))
+    .min(1, "Pick at least 1 workout day")
+    .max(7)
+    .optional(),
+  preferredTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Preferred time must be HH:MM")
+    .optional(),
+  timezone: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .refine(isValidTimeZone, "Invalid time zone")
+    .optional(),
 });
 
 function formatUser(userDoc) {
@@ -82,6 +109,9 @@ async function register(req, res, next) {
         homeEquipment: ["bodyweight"],
         hideCalories: false,
         beginnerMode: false,
+        workoutDays: ["mon", "wed", "fri"],
+        preferredTime: "18:00",
+        timezone: "Asia/Kolkata",
       },
     });
 
