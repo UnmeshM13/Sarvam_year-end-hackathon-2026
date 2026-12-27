@@ -12,6 +12,7 @@ const { chatCompletion } = require("../services/sarvam/client");
 
 const planRequestSchema = z.object({
   minutesAvailable: z.number().int().min(10).max(180),
+  mode: z.enum(["gym", "home"]).optional(),
   painNote: z.string().max(600).optional().default(""),
   equipment: z.array(z.string().trim().toLowerCase().min(1).max(40)).max(20).optional(),
   unavailableEquipment: z
@@ -105,7 +106,12 @@ async function generatePlan(req, res, next) {
     });
 
     const profile = user.profile || {};
-    const equipment = parsed.data.equipment || profile.equipment || ["bodyweight"];
+    const activeMode = parsed.data.mode || profile.mode || "gym";
+    const defaultEq =
+      activeMode === "home"
+        ? (profile.homeEquipment || ["bodyweight"])
+        : (profile.equipment || ["bodyweight"]);
+    const equipment = parsed.data.equipment || defaultEq;
     const goal = parsed.data.goal || profile.goal || "general";
     const dietPref = parsed.data.dietPref || profile.dietPref || "any";
     const hideCalories = Boolean(profile.hideCalories || safety.hideCalories);
@@ -114,6 +120,7 @@ async function generatePlan(req, res, next) {
     const plan = buildWorkoutPlan({
       exercises,
       minutesAvailable: parsed.data.minutesAvailable,
+      mode: activeMode,
       equipment,
       unavailableEquipment: parsed.data.unavailableEquipment || [],
       goal,
@@ -164,6 +171,7 @@ async function generatePlan(req, res, next) {
       workout = await Workout.create({
         userId: req.user.id,
         minutesAvailable: parsed.data.minutesAvailable,
+        mode: activeMode,
         plan,
         status: "active",
         currentExerciseId: plan.exercises[0]?.exerciseId || null,

@@ -5,6 +5,11 @@ const { ALL_PROFILE_LANGUAGE_CODES } = require("../utils/language");
 const profileSchema = new mongoose.Schema(
   {
     isAdult: { type: Boolean, default: false },
+    mode: {
+      type: String,
+      enum: ["gym", "home"],
+      default: "gym",
+    },
     goal: {
       type: String,
       enum: ["strength", "muscle", "fat_loss", "fitness", "general"],
@@ -26,6 +31,10 @@ const profileSchema = new mongoose.Schema(
       default: "any",
     },
     equipment: {
+      type: [String],
+      default: ["bodyweight"],
+    },
+    homeEquipment: {
       type: [String],
       default: ["bodyweight"],
     },

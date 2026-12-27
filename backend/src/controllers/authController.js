@@ -18,10 +18,15 @@ const loginSchema = z.object({
 
 const profileUpdateSchema = z.object({
   isAdult: z.boolean().optional(),
+  mode: z.enum(["gym", "home"]).optional(),
   goal: z.enum(["strength", "muscle", "fat_loss", "fitness", "general"]).optional(),
   language: z.enum(ALL_PROFILE_LANGUAGE_CODES).optional(),
   dietPref: z.enum(["veg", "non_veg", "eggetarian", "vegan", "any"]).optional(),
   equipment: z
+    .array(z.string().trim().toLowerCase().min(1).max(40))
+    .max(20)
+    .optional(),
+  homeEquipment: z
     .array(z.string().trim().toLowerCase().min(1).max(40))
     .max(20)
     .optional(),
@@ -67,10 +72,12 @@ async function register(req, res, next) {
       role: "user",
       profile: {
         isAdult: false,
+        mode: "gym",
         goal: "general",
         language: "hinglish",
         dietPref: "any",
         equipment: ["bodyweight"],
+        homeEquipment: ["bodyweight"],
         hideCalories: false,
         beginnerMode: false,
       },
@@ -166,9 +173,9 @@ async function updateMe(req, res, next) {
     const setFields = {};
     for (const [key, value] of Object.entries(parsed.data)) {
       if (value !== undefined) {
-        if (key === "equipment") {
+        if (key === "equipment" || key === "homeEquipment") {
           const uniqueEq = Array.from(new Set(["bodyweight", ...value]));
-          setFields["profile.equipment"] = uniqueEq;
+          setFields[`profile.${key}`] = uniqueEq;
         } else {
           setFields[`profile.${key}`] = value;
         }

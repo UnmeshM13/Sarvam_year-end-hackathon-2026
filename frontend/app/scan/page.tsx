@@ -40,8 +40,11 @@ export default function ScanPage() {
   const [tab, setTab] = useState<"equipment" | "tracker">("tracker");
 
   // Equipment scan state
+  const [gearTarget, setGearTarget] = useState<"gym" | "home">("gym");
   const [selectedEq, setSelectedEq] = useState<string[]>(["bodyweight"]);
+  const [homeEq, setHomeEq] = useState<string[]>(["bodyweight"]);
   const [scanItems, setScanItems] = useState<ScanItem[] | null>(null);
+  const [confirmedDetected, setConfirmedDetected] = useState<string[]>([]);
   const [scanNote, setScanNote] = useState<string | null>(null);
   const [scanBusy, setScanBusy] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
@@ -131,10 +134,16 @@ export default function ScanPage() {
 
   // Load user equipment and default to the active workout's planned exercise
   useEffect(() => {
-    apiFetch<{ user: { profile?: { equipment?: string[]; language?: string } } }>("/api/me")
+    apiFetch<{ user: { profile?: { equipment?: string[]; homeEquipment?: string[]; mode?: "gym" | "home"; language?: string } } }>("/api/me")
       .then((res) => {
+        if (res.user?.profile?.mode) {
+          setGearTarget(res.user.profile.mode);
+        }
         if (res.user?.profile?.equipment) {
           setSelectedEq(res.user.profile.equipment);
+        }
+        if (res.user?.profile?.homeEquipment) {
+          setHomeEq(res.user.profile.homeEquipment);
         }
         if (res.user?.profile?.language) {
           setUserLanguage(res.user.profile.language);
@@ -215,9 +224,27 @@ export default function ScanPage() {
 
   function toggleEquipment(id: string) {
     if (id === "bodyweight") return;
-    setSelectedEq((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    if (gearTarget === "home") {
+      setHomeEq((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    } else {
+      setSelectedEq((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    }
+  }
+
+  function toggleDetectedConfirm(eqId: string) {
+    setConfirmedDetected((prev) =>
+      prev.includes(eqId) ? prev.filter((x) => x !== eqId) : [...prev, eqId]
     );
+  }
+
+  function applyConfirmedDetected() {
+    if (confirmedDetected.length === 0) return;
+    if (gearTarget === "home") {
+      setHomeEq((prev) => Array.from(new Set(["bodyweight", ...prev, ...confirmedDetected])));
+    } else {
+      setSelectedEq((prev) => Array.from(new Set(["bodyweight", ...prev, ...confirmedDetected])));
+    }
+    setSaveMsg(`Added ${confirmedDetected.join(", ")} to ${gearTarget} list. Tap Save below to persist.`);
   }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -226,6 +253,7 @@ export default function ScanPage() {
     setErrorMsg(null);
     setSaveMsg(null);
     setScanNote(null);
+    setConfirmedDetected([]);
     setScanBusy(true);
 
     try {
@@ -245,14 +273,10 @@ export default function ScanPage() {
       setScanItems(items);
       setScanNote(data.note || null);
 
-      const confidentSupported = items
-        .filter((i) => i.supported && !i.lowConfidence)
-        .map((i) => i.equipment);
-      if (confidentSupported.length > 0) {
-        setSelectedEq((prev) =>
-          Array.from(new Set(["bodyweight", ...prev, ...confidentSupported]))
-        );
-      }
+      const supportedDetected = Array.from(
+        new Set(items.filter((i) => i.supported).map((i) => i.equipment))
+      );
+      setConfirmedDetected(supportedDetected);
     } catch {
       setErrorMsg("Scan service unreachable. Pick your equipment manually below.");
     } finally {
@@ -266,9 +290,13 @@ export default function ScanPage() {
     try {
       await apiFetch("/api/me", {
         method: "PUT",
-        body: JSON.stringify({ equipment: selectedEq }),
+        body: JSON.stringify(
+          gearTarget === "home"
+            ? { homeEquipment: homeEq }
+            : { equipment: selectedEq }
+        ),
       });
-      setSaveMsg("Saved to your profile equipment list.");
+      setSaveMsg(`Saved to your ${gearTarget} equipment list.`);
     } catch {
       setErrorMsg("Could not save equipment. Sign in and retry.");
     }
@@ -413,33 +441,85 @@ export default function ScanPage() {
             {scanNote ? <Alert variant="info">{scanNote}</Alert> : null}
             {scanItems && scanItems.length > 0 ? (
               <div className="space-y-2 pt-1">
-                {scanItems.map((item, idx) => (
-                  <div
-                    key={`${item.equipment}-${idx}`}
-                    className="flex items-center justify-between rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 py-2 text-[14px]"
-                  >
-                    <span>
-                      {item.label}{" "}
-                      {!item.supported ? (
-                        <span className="text-[#FF6B6B]">(unsupported)</span>
-                      ) : item.lowConfidence ? (
-                        <span className="text-[#A7B0BE]">(low confidence)</span>
-                      ) : null}
-                    </span>
-                    <span className="font-semibold text-[#B8F34A] tabular-nums">
-                      {Math.round(item.confidence * 100)}%
-                    </span>
-                  </div>
-                ))}
+                <p className="text-[13px] font-semibold text-[#F5F7FA]">
+                  Confirm detected equipment:
+                </p>
+                {scanItems.map((item, idx) => {
+                  const checked = confirmedDetected.includes(item.equipment);
+                  return (
+                    <label
+                      key={`${item.equipment}-${idx}`}
+                      className="flex items-center justify-between rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 py-2 text-[14px] min-h-[48px]"
+                    >
+                      <span className="flex items-center gap-2">
+                        {item.supported ? (
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleDetectedConfirm(item.equipment)}
+                            className="h-5 w-5 accent-[#B8F34A]"
+                          />
+                        ) : null}
+                        <span>
+                          {item.label}{" "}
+                          {!item.supported ? (
+                            <span className="text-[#FF6B6B]">(unsupported)</span>
+                          ) : item.lowConfidence ? (
+                            <span className="text-[#A7B0BE]">(low confidence)</span>
+                          ) : null}
+                        </span>
+                      </span>
+                      <span className="font-semibold text-[#B8F34A] tabular-nums">
+                        {Math.round(item.confidence * 100)}%
+                      </span>
+                    </label>
+                  );
+                })}
+                <Button
+                  fullWidth
+                  variant="secondary"
+                  disabled={confirmedDetected.length === 0}
+                  onClick={applyConfirmedDetected}
+                >
+                  Confirm & add to {gearTarget} list
+                </Button>
               </div>
             ) : null}
           </Card>
 
           <Card className="space-y-3">
-            <p className="text-[16px] font-semibold">Confirm your equipment list</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[16px] font-semibold">
+                {gearTarget === "home" ? "Home equipment list" : "Gym equipment list"}
+              </p>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => setGearTarget("gym")}
+                  className={`rounded-[8px] px-2.5 py-1 text-[12px] font-semibold ${
+                    gearTarget === "gym"
+                      ? "bg-[#B8F34A] text-[#0F1115]"
+                      : "bg-[#0F1115] text-[#A7B0BE] border border-[#2C323D]"
+                  }`}
+                >
+                  Gym
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGearTarget("home")}
+                  className={`rounded-[8px] px-2.5 py-1 text-[12px] font-semibold ${
+                    gearTarget === "home"
+                      ? "bg-[#B8F34A] text-[#0F1115]"
+                      : "bg-[#0F1115] text-[#A7B0BE] border border-[#2C323D]"
+                  }`}
+                >
+                  Home
+                </button>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-2">
               {EQUIPMENT_OPTIONS.map((opt) => {
-                const active = selectedEq.includes(opt.id);
+                const active = (gearTarget === "home" ? homeEq : selectedEq).includes(opt.id);
                 return (
                   <button
                     key={opt.id}
@@ -457,7 +537,7 @@ export default function ScanPage() {
               })}
             </div>
             <Button fullWidth onClick={handleSaveEquipment}>
-              Save equipment list
+              Save {gearTarget} equipment list
             </Button>
           </Card>
         </div>

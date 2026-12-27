@@ -21,6 +21,11 @@ const workoutSchema = new mongoose.Schema(
       min: 1,
       max: 180,
     },
+    mode: {
+      type: String,
+      enum: ["gym", "home"],
+      default: "gym",
+    },
     plan: {
       type: mongoose.Schema.Types.Mixed,
       default: null,

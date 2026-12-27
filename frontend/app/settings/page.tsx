@@ -13,10 +13,12 @@ import { saveLocalActiveWorkout } from "@/lib/offline/storage";
 export default function SettingsPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserData | null>(null);
+  const [mode, setMode] = useState<"gym" | "home">("gym");
   const [goal, setGoal] = useState("general");
   const [language, setLanguage] = useState("hinglish");
   const [dietPref, setDietPref] = useState("any");
   const [equipment, setEquipment] = useState<string[]>(["bodyweight"]);
+  const [homeEquipment, setHomeEquipment] = useState<string[]>(["bodyweight"]);
   const [beginnerMode, setBeginnerMode] = useState(false);
   const [hideCalories, setHideCalories] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -28,10 +30,12 @@ export default function SettingsPage() {
       .then((res) => {
         setUser(res.user);
         const p = res.user.profile;
+        setMode(p.mode === "home" ? "home" : "gym");
         setGoal(p.goal || "general");
         setLanguage(p.language || "hinglish");
         setDietPref(p.dietPref || "any");
         setEquipment(p.equipment || ["bodyweight"]);
+        setHomeEquipment(p.homeEquipment || ["bodyweight"]);
         setBeginnerMode(Boolean(p.beginnerMode));
         setHideCalories(Boolean(p.hideCalories));
       })
@@ -42,11 +46,17 @@ export default function SettingsPage() {
       });
   }, [router]);
 
-  function toggleEq(id: string) {
+  function toggleEq(id: string, targetMode: "gym" | "home") {
     if (id === "bodyweight") return;
-    setEquipment((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    if (targetMode === "home") {
+      setHomeEquipment((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
+    } else {
+      setEquipment((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
+    }
   }
 
   async function handleSave() {
@@ -56,7 +66,16 @@ export default function SettingsPage() {
     try {
       await apiFetch("/api/me", {
         method: "PUT",
-        body: JSON.stringify({ goal, language, dietPref, equipment, beginnerMode, hideCalories }),
+        body: JSON.stringify({
+          mode,
+          goal,
+          language,
+          dietPref,
+          equipment,
+          homeEquipment,
+          beginnerMode,
+          hideCalories,
+        }),
       });
       setMessage("Settings saved.");
     } catch {
@@ -175,7 +194,25 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="space-y-3">
-        <p className="text-[16px] font-semibold">Available equipment</p>
+        <p className="text-[16px] font-semibold">Default workout mode</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant={mode === "gym" ? "primary" : "secondary"}
+            onClick={() => setMode("gym")}
+          >
+            Gym
+          </Button>
+          <Button
+            variant={mode === "home" ? "primary" : "secondary"}
+            onClick={() => setMode("home")}
+          >
+            Home
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="space-y-3">
+        <p className="text-[16px] font-semibold">Gym equipment</p>
         <div className="flex flex-wrap gap-2">
           {EQUIPMENT_OPTIONS.map((opt) => {
             const active = equipment.includes(opt.id);
@@ -183,7 +220,39 @@ export default function SettingsPage() {
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => toggleEq(opt.id)}
+                onClick={() => toggleEq(opt.id, "gym")}
+                className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] font-medium ${
+                  active
+                    ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
+                    : "border-[#2C323D] bg-[#0F1115] text-[#F5F7FA]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[16px] font-semibold">Home equipment</p>
+          <button
+            type="button"
+            onClick={() => setHomeEquipment(["bodyweight"])}
+            className="text-[12px] text-[#B8F34A] underline"
+          >
+            Nothing (Bodyweight only)
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {EQUIPMENT_OPTIONS.map((opt) => {
+            const active = homeEquipment.includes(opt.id);
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => toggleEq(opt.id, "home")}
                 className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] font-medium ${
                   active
                     ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"

@@ -5,6 +5,7 @@ const { checkSafety } = require("../safety/rules");
 
 const createWorkoutSchema = z.object({
   minutesAvailable: z.number().int().min(1).max(180),
+  mode: z.enum(["gym", "home"]).optional().default("gym"),
   plan: z.record(z.string(), z.unknown()).nullable().optional(),
   status: z.enum(["planned", "active", "paused"]).optional().default("active"),
   currentExerciseId: z.string().max(80).nullable().optional(),
@@ -153,6 +154,7 @@ async function createWorkout(req, res, next) {
     const workout = await Workout.create({
       userId: req.user.id,
       minutesAvailable: parsed.data.minutesAvailable,
+      mode: parsed.data.mode,
       plan: parsed.data.plan ?? null,
       status: parsed.data.status,
       currentExerciseId: parsed.data.currentExerciseId ?? null,

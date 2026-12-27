@@ -245,6 +245,7 @@ export default function HistoryPage() {
                       </span>
                     </div>
                     <p className="text-[14px] text-[#A7B0BE]">
+                      {w.mode === "home" || w.plan?.mode === "home" ? "Home" : "Gym"} ·{" "}
                       {new Date(w.createdAt).toLocaleString("en-IN", {
                         day: "numeric",
                         month: "short",

@@ -11,18 +11,33 @@ import { LANGUAGE_OPTIONS, getLanguageOption } from "@/lib/languages";
 export default function OnboardingPage() {
   const router = useRouter();
   const [isAdult, setIsAdult] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<"gym" | "home">("gym");
   const [goal, setGoal] = useState("general");
   const [language, setLanguage] = useState("hinglish");
   const [dietPref, setDietPref] = useState("veg");
-  const [equipment, setEquipment] = useState<string[]>(["bodyweight", "dumbbells"]);
+  const [equipment, setEquipment] = useState<string[]>([
+    "bodyweight",
+    "dumbbells",
+    "barbell",
+    "bench",
+    "cable",
+    "machine",
+  ]);
+  const [homeEquipment, setHomeEquipment] = useState<string[]>(["bodyweight"]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   function toggleEquipment(id: string) {
     if (id === "bodyweight") return;
-    setEquipment((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    if (mode === "home") {
+      setHomeEquipment((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
+    } else {
+      setEquipment((prev) =>
+        prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      );
+    }
   }
 
   async function handleSave() {
@@ -39,10 +54,12 @@ export default function OnboardingPage() {
         method: "PUT",
         body: JSON.stringify({
           isAdult: true,
+          mode,
           goal,
           language,
           dietPref,
           equipment,
+          homeEquipment,
         }),
       });
       router.push("/");
@@ -61,8 +78,8 @@ export default function OnboardingPage() {
     <main className="space-y-4 pt-4">
       <header className="space-y-1">
         <p className="text-[14px] font-semibold text-[#B8F34A]">SETUP</p>
-        <h1 className="text-[28px] font-bold">Tell us about your gym</h1>
-        <p className="text-[14px] text-[#A7B0BE]">Takes 20 seconds. You can edit this anytime.</p>
+        <h1 className="text-[28px] font-bold">Choose Gym or Home</h1>
+        <p className="text-[14px] text-[#A7B0BE]">Takes 20 seconds. You can switch anytime.</p>
       </header>
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
@@ -93,10 +110,47 @@ export default function OnboardingPage() {
       {isAdult !== false ? (
         <>
           <Card className="space-y-3">
-            <p className="text-[16px] font-semibold">What equipment do you have?</p>
+            <p className="text-[16px] font-semibold">Where are you training?</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant={mode === "gym" ? "primary" : "secondary"}
+                onClick={() => setMode("gym")}
+              >
+                Gym
+              </Button>
+              <Button
+                variant={mode === "home" ? "primary" : "secondary"}
+                onClick={() => setMode("home")}
+              >
+                Home
+              </Button>
+            </div>
+            <p className="text-[13px] text-[#A7B0BE]">
+              {mode === "home"
+                ? "Home mode uses only what you have — including nothing (bodyweight only)."
+                : "Gym mode uses your available machines and weights."}
+            </p>
+          </Card>
+
+          <Card className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[16px] font-semibold">
+                {mode === "home" ? "What do you have at home?" : "Gym equipment available"}
+              </p>
+              {mode === "home" ? (
+                <button
+                  type="button"
+                  onClick={() => setHomeEquipment(["bodyweight"])}
+                  className="text-[12px] text-[#B8F34A] underline"
+                >
+                  Nothing (Bodyweight)
+                </button>
+              ) : null}
+            </div>
             <div className="flex flex-wrap gap-2">
               {EQUIPMENT_OPTIONS.map((opt) => {
-                const selected = equipment.includes(opt.id);
+                const activeList = mode === "home" ? homeEquipment : equipment;
+                const selected = activeList.includes(opt.id);
                 return (
                   <button
                     key={opt.id}

@@ -1,9 +1,11 @@
 export interface UserProfile {
   isAdult: boolean;
+  mode?: "gym" | "home";
   goal: "strength" | "muscle" | "fat_loss" | "fitness" | "general";
   language: string;
   dietPref: "veg" | "non_veg" | "eggetarian" | "vegan" | "any";
   equipment: string[];
+  homeEquipment?: string[];
   hideCalories: boolean;
   beginnerMode: boolean;
 }
@@ -71,6 +73,7 @@ export interface ProgressionResponse {
 }
 
 export interface WorkoutPlan {
+  mode?: "gym" | "home";
   title: string;
   focus: string;
   minutesAvailable: number;
@@ -110,6 +113,7 @@ export interface SetLogItem {
 export interface WorkoutRecord {
   _id: string;
   minutesAvailable: number;
+  mode?: "gym" | "home";
   plan: WorkoutPlan | null;
   status: "planned" | "active" | "paused" | "abandoned" | "done" | "stopped";
   currentExerciseId?: string | null;

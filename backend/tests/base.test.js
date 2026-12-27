@@ -219,6 +219,7 @@ test("API Auth, Roles, Ownership, bcrypt, Offline Safety Stop & Duplicate Set Pr
   const orig = {
     userFindOne: User.findOne,
     userFindById: User.findById,
+    userFindByIdAndUpdate: User.findByIdAndUpdate,
     userCreate: User.create,
     workoutFindOne: Workout.findOne,
     workoutFind: Workout.find,
@@ -263,6 +264,23 @@ test("API Auth, Roles, Ownership, bcrypt, Offline Safety Stop & Duplicate Set Pr
       lean: () => Promise.resolve(sanitize(found)),
       then: (resolve) => Promise.resolve(sanitize(found)).then(resolve),
     };
+  };
+
+  User.findByIdAndUpdate = async (id, update) => {
+    const found = users.get(String(id)) || null;
+    if (!found) return null;
+    if (update && update.$set) {
+      found.profile = found.profile || {};
+      for (const [k, v] of Object.entries(update.$set)) {
+        if (k.startsWith("profile.")) {
+          found.profile[k.slice("profile.".length)] = v;
+        } else {
+          found[k] = v;
+        }
+      }
+    }
+    const { passwordHash, ...rest } = found;
+    return rest;
   };
 
   User.create = async (data) => {
@@ -483,9 +501,43 @@ test("API Auth, Roles, Ownership, bcrypt, Offline Safety Stop & Duplicate Set Pr
       body: { text: "feeling fine" },
     });
     assert.equal(badOrigin.status, 403);
+
+    // Step 3: Home mode (bodyweight only) vs Gym mode (machines & weights) and switching anytime
+    await reqJson(baseUrl, "/api/me", {
+      method: "PUT",
+      cookie: cookieA,
+      body: {
+        mode: "home",
+        homeEquipment: ["bodyweight"],
+        equipment: ["dumbbells", "barbell", "bench", "machine", "cable"],
+      },
+    });
+    const homePlan = await reqJson(baseUrl, "/api/plan", {
+      method: "POST",
+      cookie: cookieA,
+      body: { minutesAvailable: 20, save: true },
+    });
+    assert.equal(homePlan.status, 200);
+    assert.equal(homePlan.json.plan.mode, "home");
+    for (const ex of homePlan.json.plan.exercises) {
+      assert.deepEqual(ex.equipment, ["bodyweight"]);
+    }
+
+    const switchToGym = await reqJson(baseUrl, "/api/plan", {
+      method: "POST",
+      cookie: cookieA,
+      body: { minutesAvailable: 30, mode: "gym", save: true },
+    });
+    assert.equal(switchToGym.status, 200);
+    assert.equal(switchToGym.json.plan.mode, "gym");
+    const usesGear = switchToGym.json.plan.exercises.some((ex) =>
+      ex.equipment.some((eq) => eq !== "bodyweight")
+    );
+    assert.equal(usesGear, true);
   } finally {
     User.findOne = orig.userFindOne;
     User.findById = orig.userFindById;
+    User.findByIdAndUpdate = orig.userFindByIdAndUpdate;
     User.create = orig.userCreate;
     Workout.findOne = orig.workoutFindOne;
     Workout.find = orig.workoutFind;

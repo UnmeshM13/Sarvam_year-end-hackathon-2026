@@ -150,6 +150,7 @@ function buildFoodGuidance({ dietPref = "any", hideCalories = false, minutesAvai
 function buildWorkoutPlan({
   exercises,
   minutesAvailable,
+  mode = "gym",
   equipment = ["bodyweight"],
   unavailableEquipment = [],
   goal = "general",
@@ -293,11 +294,16 @@ function buildWorkoutPlan({
     .filter(Boolean);
 
   return {
+    mode: mode === "home" ? "home" : "gym",
     title: isComeback
       ? "Welcome Back — Easy Restart"
-      : isShort
-        ? "Quick Full-Body Session"
-        : "Balanced Gym Session",
+      : mode === "home"
+        ? isShort
+          ? "Quick Home Session"
+          : "Home Workout"
+        : isShort
+          ? "Quick Full-Body Session"
+          : "Balanced Gym Session",
     focus: isShort ? "Full Body (compact)" : "Full Body (complementary push, pull & legs)",
     minutesAvailable: limitMinutes,
     estimatedMinutes,

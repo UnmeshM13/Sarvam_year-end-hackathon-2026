@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
@@ -19,6 +20,7 @@ export default function TodayPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserData | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [mode, setMode] = useState<"gym" | "home">("gym");
   const [minutes, setMinutes] = useState(20);
   const [painNote, setPainNote] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export default function TodayPage() {
       .then((res) => {
         if (!active) return;
         setUser(res.user);
+        setMode(res.user.profile?.mode === "home" ? "home" : "gym");
         setAuthChecked(true);
         return apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active")
           .then((wRes) => {
@@ -108,6 +111,21 @@ export default function TodayPage() {
     }
   }
 
+  async function handleSwitchMode(nextMode: "gym" | "home") {
+    setMode(nextMode);
+    if (user) {
+      setUser({ ...user, profile: { ...user.profile, mode: nextMode } });
+    }
+    try {
+      await apiFetch("/api/me", {
+        method: "PUT",
+        body: JSON.stringify({ mode: nextMode }),
+      });
+    } catch {
+      // Keep local choice even if offline
+    }
+  }
+
   async function handleMakePlan() {
     setNotice(null);
 
@@ -117,6 +135,11 @@ export default function TodayPage() {
       setSafetyStop(localSafety);
       return;
     }
+
+    const activeEquipment =
+      mode === "home"
+        ? (user?.profile?.homeEquipment || ["bodyweight"])
+        : (user?.profile?.equipment || ["bodyweight"]);
 
     setLoading(true);
     try {
@@ -128,6 +151,8 @@ export default function TodayPage() {
         method: "POST",
         body: JSON.stringify({
           minutesAvailable: minutes,
+          mode,
+          equipment: activeEquipment,
           painNote,
           save: true,
         }),
@@ -210,6 +235,34 @@ export default function TodayPage() {
           </div>
         </Card>
       ) : null}
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[16px] font-semibold">Where are you training?</p>
+          <Link href="/scan" className="text-[13px] text-[#B8F34A] underline">
+            Scan / edit gear
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant={mode === "gym" ? "primary" : "secondary"}
+            onClick={() => handleSwitchMode("gym")}
+          >
+            Gym
+          </Button>
+          <Button
+            variant={mode === "home" ? "primary" : "secondary"}
+            onClick={() => handleSwitchMode("home")}
+          >
+            Home
+          </Button>
+        </div>
+        <p className="text-[13px] text-[#A7B0BE]">
+          {mode === "home"
+            ? `Home gear: ${(user?.profile?.homeEquipment || ["bodyweight"]).join(", ")}`
+            : `Gym gear: ${(user?.profile?.equipment || ["bodyweight"]).join(", ")}`}
+        </p>
+      </Card>
 
       <Card className="space-y-3">
         <p className="text-[16px] font-semibold">How much time do you have?</p>
