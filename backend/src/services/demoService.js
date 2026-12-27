@@ -3,6 +3,10 @@ const User = require("../models/User");
 const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const { hashPassword } = require("../utils/passwordValidator");
+const {
+  computeWorkoutProgressStats,
+  buildTemplateProgressNote,
+} = require("./progressNoteService");
 
 const DEMO_EMAIL = "demo@gymbuddy.app";
 
@@ -26,45 +30,49 @@ async function seedDemoHistory(userId) {
   const fourDaysAgo = new Date(now - 4 * 24 * 60 * 60 * 1000);
   const twoDaysAgo = new Date(now - 2 * 24 * 60 * 60 * 1000);
 
+  const gymPlan = {
+    mode: "gym",
+    title: "Gym Strength (Demo)",
+    summary: "Sample Gym Strength session (demo history)",
+    totalMinutes: 40,
+    exercises: [
+      { exerciseId: "goblet-squat", name: "Goblet Squat", sets: 2, repRange: { min: 8, max: 12 }, targetReps: 10 },
+      { exerciseId: "barbell-bench-press", name: "Barbell Bench Press", sets: 2, repRange: { min: 6, max: 10 }, targetReps: 8 },
+    ],
+  };
+
   const gymWorkout = await Workout.create({
     userId,
     mode: "gym",
     minutesAvailable: 40,
-    status: "completed",
-    startedAt: fourDaysAgo,
+    status: "done",
     completedAt: new Date(fourDaysAgo.getTime() + 34 * 60 * 1000),
     createdAt: fourDaysAgo,
     updatedAt: fourDaysAgo,
-    plan: {
-      mode: "gym",
-      summary: "Sample Gym Strength session (demo history)",
-      totalMinutes: 40,
-      exercises: [
-        { exerciseId: "goblet-squat", name: "Goblet Squat", sets: 2, repRange: "8-12", targetReps: 10 },
-        { exerciseId: "barbell-bench-press", name: "Barbell Bench Press", sets: 2, repRange: "6-10", targetReps: 8 },
-      ],
-    },
+    plan: gymPlan,
   });
+
+  const homePlan = {
+    mode: "home",
+    title: "Home Quick Session (Demo)",
+    summary: "Sample Home Quick Session (demo history)",
+    totalMinutes: 25,
+    exercises: [
+      { exerciseId: "push-up", name: "Push-Up", sets: 2, repRange: { min: 8, max: 15 }, targetReps: 12 },
+      { exerciseId: "dumbbell-row", name: "Dumbbell Row", sets: 2, repRange: { min: 8, max: 12 }, targetReps: 10 },
+      { exerciseId: "plank", name: "Forearm Plank", sets: 1, repRange: { min: 20, max: 45 }, targetDurationSeconds: 35 },
+    ],
+  };
 
   const homeWorkout = await Workout.create({
     userId,
     mode: "home",
     minutesAvailable: 25,
-    status: "completed",
-    startedAt: twoDaysAgo,
+    status: "done",
     completedAt: new Date(twoDaysAgo.getTime() + 22 * 60 * 1000),
     createdAt: twoDaysAgo,
     updatedAt: twoDaysAgo,
-    plan: {
-      mode: "home",
-      summary: "Sample Home Quick Session (demo history)",
-      totalMinutes: 25,
-      exercises: [
-        { exerciseId: "push-up", name: "Push-Up", sets: 2, repRange: "8-15", targetReps: 12 },
-        { exerciseId: "dumbbell-row", name: "Dumbbell Row", sets: 2, repRange: "8-12", targetReps: 10 },
-        { exerciseId: "plank", name: "Plank", sets: 1, repRange: "20-45s", targetDurationSeconds: 35 },
-      ],
-    },
+    plan: homePlan,
   });
 
   const sampleSets = [
@@ -158,7 +166,6 @@ async function seedDemoHistory(userId) {
       exerciseId: "plank",
       setNo: 1,
       weightKg: 0,
-      reps: 0,
       durationSeconds: 35,
       rir: 2,
       rpe: 7,
@@ -168,6 +175,32 @@ async function seedDemoHistory(userId) {
   ];
 
   await SetLog.insertMany(sampleSets);
+
+  const gymSets = sampleSets.filter((s) => String(s.workoutId) === String(gymWorkout._id));
+  const homeSets = sampleSets.filter((s) => String(s.workoutId) === String(homeWorkout._id));
+
+  const gymStats = computeWorkoutProgressStats(gymWorkout, gymSets, []);
+  gymWorkout.progressStats = gymStats;
+  gymWorkout.progressNote = {
+    text: buildTemplateProgressNote(gymStats),
+    source: "template",
+    language: "en",
+    updatedAt: new Date(),
+  };
+  await gymWorkout.save();
+
+  const homeStats = computeWorkoutProgressStats(homeWorkout, homeSets, [
+    { ...(typeof gymWorkout.toObject === "function" ? gymWorkout.toObject() : gymWorkout), sets: gymSets },
+  ]);
+  homeWorkout.progressStats = homeStats;
+  homeWorkout.progressNote = {
+    text: buildTemplateProgressNote(homeStats),
+    source: "template",
+    language: "en",
+    updatedAt: new Date(),
+  };
+  await homeWorkout.save();
+
   return { workoutsCreated: 2, setsCreated: sampleSets.length };
 }
 

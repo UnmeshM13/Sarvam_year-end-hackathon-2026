@@ -58,7 +58,8 @@ function groupSetsByExerciseSession(workouts = [], setLogs = [], defaultRepRange
     bucketMap.get(key).sets.push({
       setNo: Number(log.setNo) || 1,
       weightKg: Number(log.weightKg) || 0,
-      reps: Number(log.reps) || 0,
+      reps: typeof log.reps === "number" ? Number(log.reps) : 0,
+      durationSeconds: typeof log.durationSeconds === "number" ? Number(log.durationSeconds) : undefined,
       rpe: typeof log.rpe === "number" ? log.rpe : undefined,
       rir: typeof log.rir === "number" ? log.rir : undefined,
     });
@@ -69,6 +70,15 @@ function groupSetsByExerciseSession(workouts = [], setLogs = [], defaultRepRange
     session.sets.sort((a, b) => a.setNo - b.setNo);
     const maxWeightKg = session.sets.reduce((m, s) => Math.max(m, s.weightKg), 0);
     const totalReps = session.sets.reduce((sum, s) => sum + s.reps, 0);
+    const totalDurationSeconds = session.sets.reduce(
+      (sum, s) => sum + (Number(s.durationSeconds) || 0),
+      0
+    );
+    const durationSets = session.sets.filter((s) => typeof s.durationSeconds === "number");
+    const avgDurationSeconds =
+      durationSets.length > 0
+        ? Math.round((totalDurationSeconds / durationSets.length) * 10) / 10
+        : 0;
     const rirVals = session.sets.filter((s) => s.rir !== undefined).map((s) => s.rir);
     const rpeVals = session.sets.filter((s) => s.rpe !== undefined).map((s) => s.rpe);
 
@@ -76,6 +86,8 @@ function groupSetsByExerciseSession(workouts = [], setLogs = [], defaultRepRange
       ...session,
       maxWeightKg,
       totalReps,
+      totalDurationSeconds,
+      avgDurationSeconds,
       avgReps: session.sets.length > 0 ? Math.round((totalReps / session.sets.length) * 10) / 10 : 0,
       avgRir: rirVals.length > 0 ? Math.round((rirVals.reduce((a, b) => a + b, 0) / rirVals.length) * 10) / 10 : null,
       avgRpe: rpeVals.length > 0 ? Math.round((rpeVals.reduce((a, b) => a + b, 0) / rpeVals.length) * 10) / 10 : null,
@@ -101,13 +113,107 @@ function groupSetsByExerciseSession(workouts = [], setLogs = [], defaultRepRange
 function evaluateExerciseProgression({
   sessions = [],
   targetRepRange,
+  targetDurationRange,
   daysSinceLastWorkout = 0,
   isBodyweight = false,
+  isTimed = false,
   hasDiscomfortToday = false,
   config = PROGRESSION_CONFIG,
 }) {
   const step = config.weightStepKg;
+  const durationRange = targetDurationRange || config.defaultDurationRange;
   const repRange = targetRepRange || sessions[0]?.targetRepRange || config.defaultRepRange;
+
+  if (isTimed) {
+    if (!Array.isArray(sessions) || sessions.length === 0) {
+      return {
+        action: "baseline",
+        isTimed: true,
+        lastWeightKg: null,
+        suggestedWeightKg: 0,
+        lastDurationSeconds: null,
+        suggestedDurationSeconds: durationRange.min,
+        targetDurationRange: durationRange,
+        targetRepRange: null,
+        reason: `No history yet — aim for ${durationRange.min}–${durationRange.max} seconds with steady form.`,
+        sessionsAnalyzed: 0,
+      };
+    }
+
+    const latest = sessions[0];
+    const lastSec = Math.round(latest.avgDurationSeconds || 0);
+
+    if (daysSinceLastWorkout >= config.comebackDaysThreshold) {
+      const reducedSec = Math.max(10, Math.round((lastSec * config.deloadFactor) / 5) * 5);
+      return {
+        action: "reduce",
+        isTimed: true,
+        lastWeightKg: 0,
+        suggestedWeightKg: 0,
+        lastDurationSeconds: lastSec,
+        suggestedDurationSeconds: reducedSec,
+        targetDurationRange: durationRange,
+        targetRepRange: null,
+        reason: `Welcome back after ${Math.floor(daysSinceLastWorkout)} days — ease in with ${reducedSec}s holds today (down from ${lastSec}s).`,
+        sessionsAnalyzed: sessions.length,
+      };
+    }
+
+    if (hasDiscomfortToday) {
+      return {
+        action: "keep",
+        isTimed: true,
+        lastWeightKg: 0,
+        suggestedWeightKg: 0,
+        lastDurationSeconds: lastSec,
+        suggestedDurationSeconds: lastSec,
+        targetDurationRange: durationRange,
+        targetRepRange: null,
+        reason: `Holding at ${lastSec}s because discomfort was reported today.`,
+        sessionsAnalyzed: sessions.length,
+      };
+    }
+
+    const incWindow = sessions.slice(0, config.sessionsToIncrease);
+    const hitTopTwice =
+      incWindow.length >= config.sessionsToIncrease &&
+      incWindow.every(
+        (s) =>
+          !s.hadDiscomfort &&
+          s.sets.length > 0 &&
+          s.sets.every((set) => (set.durationSeconds || 0) >= durationRange.max) &&
+          s.sets.every((set) => set.rir === undefined || set.rir >= config.minRirToIncrease)
+      );
+
+    if (hitTopTwice) {
+      const nextSec = Math.min(180, lastSec + config.durationStepSeconds);
+      return {
+        action: "increase",
+        isTimed: true,
+        lastWeightKg: 0,
+        suggestedWeightKg: 0,
+        lastDurationSeconds: lastSec,
+        suggestedDurationSeconds: nextSec,
+        targetDurationRange: durationRange,
+        targetRepRange: null,
+        reason: `You held ${durationRange.max}s+ across ${config.sessionsToIncrease} straight sessions — try ${nextSec}s per set.`,
+        sessionsAnalyzed: sessions.length,
+      };
+    }
+
+    return {
+      action: "keep",
+      isTimed: true,
+      lastWeightKg: 0,
+      suggestedWeightKg: 0,
+      lastDurationSeconds: lastSec,
+      suggestedDurationSeconds: Math.max(durationRange.min, lastSec),
+      targetDurationRange: durationRange,
+      targetRepRange: null,
+      reason: `Stay at ${lastSec}s holds and build toward ${durationRange.max}s across ${config.sessionsToIncrease} straight sessions.`,
+      sessionsAnalyzed: sessions.length,
+    };
+  }
 
   if (!Array.isArray(sessions) || sessions.length === 0) {
     return {
@@ -294,12 +400,17 @@ function buildProgressionSummary({
     const meta = exerciseMeta.get(exerciseId);
     const eq = meta?.equipment || ["bodyweight"];
     const isBodyweight = eq.length === 1 && eq[0] === "bodyweight";
+    const isTimed =
+      meta?.movement === "core_brace" ||
+      sessions.some((s) => s.sets.some((set) => typeof set.durationSeconds === "number" && set.durationSeconds > 0));
 
     const evaluation = evaluateExerciseProgression({
       sessions,
       targetRepRange: sessions[0]?.targetRepRange || config.defaultRepRange,
+      targetDurationRange: config.defaultDurationRange,
       daysSinceLastWorkout,
       isBodyweight,
+      isTimed,
       hasDiscomfortToday,
       config,
     });
@@ -314,6 +425,8 @@ function buildProgressionSummary({
         maxWeightKg: s.maxWeightKg,
         avgReps: s.avgReps,
         totalReps: s.totalReps,
+        avgDurationSeconds: s.avgDurationSeconds,
+        totalDurationSeconds: s.totalDurationSeconds,
         setsCount: s.sets.length,
         avgRpe: s.avgRpe,
         avgRir: s.avgRir,

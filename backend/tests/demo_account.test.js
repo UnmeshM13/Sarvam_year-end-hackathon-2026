@@ -81,7 +81,15 @@ test("Step 7: Demo account login, gym+home seed, safe reset, and demo AI rate li
   Workout.countDocuments = async (q) =>
     workouts.filter((w) => String(w.userId) === String(q.userId)).length;
   Workout.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), ...data };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      ...data,
+      save: async function save() { return this; },
+      toObject: function toObject() {
+        const { save, toObject, ...rest } = this;
+        return rest;
+      },
+    };
     workouts.push(doc);
     return doc;
   };

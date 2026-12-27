@@ -82,6 +82,7 @@ export default function HistoryPage() {
         day: new Date(h.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
         weight: h.maxWeightKg,
         reps: h.avgReps,
+        durationSeconds: h.avgDurationSeconds ?? 0,
       }))
     : [];
 
@@ -176,12 +177,20 @@ export default function HistoryPage() {
               </select>
 
               <p className="text-[14px] text-[#F5F7FA]">
-                {typeof selectedProgression.suggestedWeightKg === "number"
-                  ? selectedProgression.suggestedWeightKg > 0
-                    ? `Suggested load: ${selectedProgression.suggestedWeightKg} kg`
-                    : "Bodyweight focus"
-                  : "Pick a comfortable starting weight"}
-                {typeof selectedProgression.lastWeightKg === "number" &&
+                {selectedProgression.isTimed
+                  ? `Suggested hold: ${selectedProgression.suggestedDurationSeconds ?? 20}s${
+                      typeof selectedProgression.lastDurationSeconds === "number" &&
+                      selectedProgression.lastDurationSeconds > 0
+                        ? ` (last: ${selectedProgression.lastDurationSeconds}s)`
+                        : ""
+                    }`
+                  : typeof selectedProgression.suggestedWeightKg === "number"
+                    ? selectedProgression.suggestedWeightKg > 0
+                      ? `Suggested load: ${selectedProgression.suggestedWeightKg} kg`
+                      : "Bodyweight focus"
+                    : "Pick a comfortable starting weight"}
+                {!selectedProgression.isTimed &&
+                typeof selectedProgression.lastWeightKg === "number" &&
                 selectedProgression.lastWeightKg > 0
                   ? ` (last: ${selectedProgression.lastWeightKg} kg)`
                   : ""}
@@ -207,8 +216,8 @@ export default function HistoryPage() {
                       />
                       <Line
                         type="monotone"
-                        dataKey="weight"
-                        name="Max kg"
+                        dataKey={selectedProgression.isTimed ? "durationSeconds" : "weight"}
+                        name={selectedProgression.isTimed ? "Hold (s)" : "Max kg"}
                         stroke="#B8F34A"
                         strokeWidth={2}
                         dot={{ fill: "#B8F34A", r: 4 }}

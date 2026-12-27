@@ -214,6 +214,40 @@ test("groupSetsByExerciseSession and buildProgressionSummary compute real histor
   assert.equal(summary["dumbbell-bench-press"].history.length, 2);
 });
 
+test("Timed hold progression uses seconds (never 8-12 reps) and populates chart history", () => {
+  const w1 = {
+    _id: new mongoose.Types.ObjectId(),
+    status: "done",
+    completedAt: new Date(Date.now() - 3 * 86400000),
+    createdAt: new Date(Date.now() - 3 * 86400000),
+  };
+  const w2 = {
+    _id: new mongoose.Types.ObjectId(),
+    status: "done",
+    completedAt: new Date(Date.now() - 1 * 86400000),
+    createdAt: new Date(Date.now() - 1 * 86400000),
+  };
+  const plankLogs = [
+    { exerciseId: "plank", workoutId: w1._id, setNo: 1, weightKg: 0, durationSeconds: 45, rir: 2 },
+    { exerciseId: "plank", workoutId: w2._id, setNo: 1, weightKg: 0, durationSeconds: 45, rir: 2 },
+  ];
+  const summary = buildProgressionSummary({
+    workouts: [w1, w2],
+    setLogs: plankLogs,
+    exercises: [{ slug: "plank", name: "Forearm Plank", equipment: ["bodyweight"], movement: "core_brace" }],
+    daysSinceLastWorkout: 1,
+  });
+  const plank = summary.plank;
+  assert.equal(plank.isTimed, true);
+  assert.equal(plank.action, "increase");
+  assert.equal(plank.lastDurationSeconds, 45);
+  assert.equal(plank.suggestedDurationSeconds, 50);
+  assert.equal(plank.targetRepRange, null);
+  assert.ok(!plank.reason.includes("reps"));
+  assert.equal(plank.history[0].avgDurationSeconds, 45);
+  assert.equal(plank.history[1].totalDurationSeconds, 45);
+});
+
 test("Progression API: auth required, owner isolation, plan integration & RPE/RIR update", async () => {
   const config = loadConfig(makeValidEnv(), { loadFile: false });
   setConfigForTests(config);

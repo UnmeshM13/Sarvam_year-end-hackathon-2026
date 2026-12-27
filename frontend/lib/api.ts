@@ -68,6 +68,8 @@ export interface ProgressionHistoryPoint {
   maxWeightKg: number;
   avgReps: number;
   totalReps: number;
+  avgDurationSeconds?: number;
+  totalDurationSeconds?: number;
   setsCount: number;
   avgRpe: number | null;
   avgRir: number | null;
@@ -78,9 +80,13 @@ export interface ProgressionEntry {
   exerciseId: string;
   name: string;
   action: "increase" | "keep" | "reduce" | "baseline";
+  isTimed?: boolean;
   lastWeightKg: number | null;
   suggestedWeightKg: number | null;
-  targetRepRange?: { min: number; max: number };
+  lastDurationSeconds?: number | null;
+  suggestedDurationSeconds?: number | null;
+  targetDurationRange?: { min: number; max: number } | null;
+  targetRepRange?: { min: number; max: number } | null;
   reason: string;
   sessionsAnalyzed: number;
   history: ProgressionHistoryPoint[];

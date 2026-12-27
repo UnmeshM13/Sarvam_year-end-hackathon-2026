@@ -7,6 +7,8 @@ const PROGRESSION_CONFIG = Object.freeze({
   deloadFactor: 0.9,
   comebackDaysThreshold: 7,
   defaultRepRange: Object.freeze({ min: 8, max: 12 }),
+  defaultDurationRange: Object.freeze({ min: 20, max: 45 }),
+  durationStepSeconds: 5,
 });
 
 function roundToStep(weightKg, stepKg = PROGRESSION_CONFIG.weightStepKg) {
