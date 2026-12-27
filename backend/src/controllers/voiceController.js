@@ -1,5 +1,9 @@
 const { z } = require("zod");
-const { parseVoiceIntentDeterministic } = require("../services/sarvam/intentParser");
+const {
+  parseVoiceIntentDeterministic,
+  parseStartWorkoutPrompt,
+} = require("../services/sarvam/intentParser");
+const { checkSafety } = require("../safety/rules");
 const {
   transcribeAudio,
   chatCompletion,
@@ -248,9 +252,92 @@ async function handleTts(req, res) {
 }
 */
 
+const aiStartSchema = z.object({
+  mode: z.enum(["gym", "home"]).nullable().optional(),
+  minutesAvailable: z.number().int().min(10).max(180).nullable().optional(),
+  equipment: z.array(z.string().trim().toLowerCase()).max(10).nullable().optional(),
+  painNote: z.string().max(300).nullable().optional(),
+});
+
+async function handleVoiceStart(req, res) {
+  const parsed = intentBodySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Transcript is required" });
+  }
+
+  // 1. Offline safety rules run FIRST. AI cannot override safety rules.
+  const deterministic = parseStartWorkoutPrompt(parsed.data.transcript);
+  if (deterministic.safety.severity === "stop") {
+    return res.status(200).json({
+      ...deterministic,
+      source: "rules",
+    });
+  }
+
+  let extracted = { ...deterministic.extracted };
+  let source = "rules";
+
+  // 2. If any key field is missing, use Sarvam intent model to extract structured fields
+  if (!extracted.mode || !extracted.minutesAvailable || !extracted.equipment) {
+    try {
+      const aiResp = await chatCompletion({
+        useIntentModel: true,
+        temperature: 0,
+        maxTokens: 200,
+        messages: [
+          {
+            role: "system",
+            content:
+              'Extract workout start details. Reply ONLY JSON: {"mode":"gym"|"home"|null,"minutesAvailable":number|null,"equipment":["bodyweight"|"dumbbells"|"barbell"|"bench"|"cable"|"machine"|"pullup_bar"|"kettlebell"]|null,"painNote":string|null}. Never invent values not in user text.',
+          },
+          { role: "user", content: parsed.data.transcript },
+        ],
+      });
+      const raw = aiResp?.choices?.[0]?.message?.content || "";
+      const match = /\{[\s\S]*\}/.exec(raw);
+      if (match) {
+        const checked = aiStartSchema.safeParse(JSON.parse(match[0]));
+        if (checked.success) {
+          extracted = {
+            mode: extracted.mode || checked.data.mode || null,
+            minutesAvailable: extracted.minutesAvailable || checked.data.minutesAvailable || null,
+            equipment: extracted.equipment || checked.data.equipment || null,
+            painNote: extracted.painNote || checked.data.painNote || "",
+          };
+          source = "model";
+        }
+      }
+    } catch {
+      // Keep deterministic extraction
+    }
+  }
+
+  // Re-run safety check on any AI-extracted painNote
+  if (extracted.painNote) {
+    const recheck = checkSafety(extracted.painNote);
+    if (recheck.severity === "stop") {
+      return res.status(200).json({
+        safety: recheck,
+        extracted: null,
+        needsConfirmation: false,
+        source: "rules",
+      });
+    }
+  }
+
+  return res.status(200).json({
+    safety: deterministic.safety,
+    extracted,
+    needsConfirmation: true,
+    transcript: parsed.data.transcript,
+    source,
+  });
+}
+
 module.exports = {
   handleStt,
   handleIntent,
+  handleVoiceStart,
   handleExplain,
   handleTts,
 };

@@ -88,6 +88,7 @@ export interface WorkoutPlan {
   trimmedReason?: string | null;
   modifications?: string[];
   coachNote?: string;
+  speechText?: string;
   foodGuidance: {
     preWorkout: string;
     postWorkout: string;

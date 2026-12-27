@@ -146,6 +146,7 @@ async function generatePlan(req, res, next) {
             role: "user",
             content: JSON.stringify({
               language: profile.language || "hinglish",
+              mode: activeMode,
               minutes: plan.estimatedMinutes,
               exercises: plan.exercises.map((e) => e.name),
               comeback: plan.comebackMode,
@@ -165,6 +166,11 @@ async function generatePlan(req, res, next) {
     } catch {
       // Template plan remains intact
     }
+
+    const firstEx = plan.exercises[0]?.name;
+    plan.speechText =
+      plan.coachNote ||
+      `${plan.estimatedMinutes} minute ${activeMode} workout ready with ${plan.exercises.length} exercises${firstEx ? `, starting with ${firstEx}` : ""}.`;
 
     let workout = null;
     if (parsed.data.save) {

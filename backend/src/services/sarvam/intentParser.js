@@ -230,7 +230,66 @@ function parseVoiceIntentDeterministic(rawTranscript) {
   };
 }
 
+function parseStartWorkoutPrompt(rawTranscript) {
+  const text = String(rawTranscript || "").trim();
+  const safety = checkSafety(text);
+
+  if (safety.severity === "stop") {
+    return {
+      safety,
+      extracted: null,
+      needsConfirmation: false,
+    };
+  }
+
+  const normalized = replaceNumberWords(text);
+
+  let mode = null;
+  if (/\b(home|ghar|ghari|room)\b|घर|வீடு|বাড়ি/iu.test(text)) {
+    mode = "home";
+  } else if (/\b(gym|fitness\s*center|club)\b|जिम|ஜிம்|জিম/iu.test(text)) {
+    mode = "gym";
+  }
+
+  const minMatch = /(\d{1,3})\s*(min|mins|minute|minutes|m)\b|(\d{1,3})\s*मिनट/iu.exec(normalized);
+  const rawMinutes = minMatch ? Number(minMatch[1] || minMatch[3]) : null;
+  const minutesAvailable =
+    rawMinutes && Number.isFinite(rawMinutes)
+      ? Math.max(10, Math.min(180, Math.round(rawMinutes)))
+      : null;
+
+  const detectedEq = [];
+  for (const alias of EQUIPMENT_ALIASES) {
+    if (alias.pattern.test(text)) {
+      detectedEq.push(alias.key);
+    }
+  }
+  const mentionsNoGear =
+    /\b(no\s*equipment|nothing|bodyweight(\s*only)?|kuch\s*nahi|bina\s*saman)\b/i.test(text);
+
+  const equipment =
+    detectedEq.length > 0
+      ? Array.from(new Set(["bodyweight", ...detectedEq]))
+      : mentionsNoGear
+        ? ["bodyweight"]
+        : null;
+
+  const painNote = safety.severity === "modify" ? text : "";
+
+  return {
+    safety,
+    extracted: {
+      mode,
+      minutesAvailable,
+      equipment,
+      painNote,
+    },
+    needsConfirmation: true,
+  };
+}
+
 module.exports = {
   parseVoiceIntentDeterministic,
+  parseStartWorkoutPrompt,
   replaceNumberWords,
 };

@@ -5,7 +5,7 @@ const mongoose = require("mongoose");
 
 const { loadConfig, setConfigForTests } = require("../src/config/env");
 const { createApp } = require("../src/app");
-const { parseVoiceIntentDeterministic } = require("../src/services/sarvam/intentParser");
+const { parseVoiceIntentDeterministic, parseStartWorkoutPrompt } = require("../src/services/sarvam/intentParser");
 const User = require("../src/models/User");
 const Workout = require("../src/models/Workout");
 const SetLog = require("../src/models/SetLog");
@@ -336,6 +336,121 @@ test("Test 11 & 12: Active session recovery, 12h auto-abandon, pause/resume, sto
       findOne: orig.setLogFindOne,
       create: orig.setLogCreate,
     });
+    server.close();
+  }
+});
+
+test("Step 6: parseStartWorkoutPrompt and voice set logging", () => {
+  const homePrompt = parseStartWorkoutPrompt("Home, 20 minutes, no equipment, mild shoulder pain");
+  assert.equal(homePrompt.safety.severity, "modify");
+  assert.equal(homePrompt.extracted.mode, "home");
+  assert.equal(homePrompt.extracted.minutesAvailable, 20);
+  assert.deepEqual(homePrompt.extracted.equipment, ["bodyweight"]);
+  assert.ok(homePrompt.extracted.painNote.toLowerCase().includes("shoulder"));
+  assert.equal(homePrompt.needsConfirmation, true);
+
+  const gymPrompt = parseStartWorkoutPrompt("Gym, 30 min, dumbbells");
+  assert.equal(gymPrompt.safety.severity, "none");
+  assert.equal(gymPrompt.extracted.mode, "gym");
+  assert.equal(gymPrompt.extracted.minutesAvailable, 30);
+  assert.deepEqual(gymPrompt.extracted.equipment, ["bodyweight", "dumbbells"]);
+
+  const chestPainPrompt = parseStartWorkoutPrompt("Home 20 min chest pain");
+  assert.equal(chestPainPrompt.safety.severity, "stop");
+  assert.equal(chestPainPrompt.extracted, null);
+  assert.equal(chestPainPrompt.needsConfirmation, false);
+
+  const voiceLog = parseVoiceIntentDeterministic("40 kg, 10 reps");
+  assert.equal(voiceLog.intent, "log_set");
+  assert.equal(voiceLog.weightKg, 40);
+  assert.equal(voiceLog.reps, 10);
+  assert.equal(voiceLog.needsConfirmation, true);
+});
+
+test("Step 6: POST /api/voice/start auth, field extraction, and safety stop", async () => {
+  const config = loadConfig(makeValidEnv(), { loadFile: false });
+  setConfigForTests(config);
+
+  const app = createApp();
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+
+  const users = [];
+  const origUserFindOne = User.findOne;
+  const origUserCreate = User.create;
+  User.findOne = (query) => {
+    const found =
+      (query?.email && users.find((u) => u.email === query.email)) ||
+      (query?._id && users.find((u) => String(u._id) === String(query._id))) ||
+      null;
+    const result = found ? { ...found } : null;
+    return {
+      select: () => Promise.resolve(result),
+      lean: () => Promise.resolve(result),
+      then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
+    };
+  };
+  User.create = async (data) => {
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      profile: {},
+      ...data,
+    };
+    users.push(doc);
+    return doc;
+  };
+
+  async function reqJson(pathname, { method = "GET", body, cookie } = {}) {
+    const headers = { "Content-Type": "application/json" };
+    if (cookie) headers.Cookie = cookie;
+    const res = await fetch(`http://127.0.0.1:${port}${pathname}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await res.text();
+    return { status: res.status, headers: res.headers, json: text ? JSON.parse(text) : null };
+  }
+
+  try {
+    const unauth = await reqJson("/api/voice/start", {
+      method: "POST",
+      body: { transcript: "Home, 20 minutes, no equipment" },
+    });
+    assert.equal(unauth.status, 401);
+
+    const reg = await reqJson("/api/auth/register", {
+      method: "POST",
+      body: { email: "voicestart@example.com", password: "Password123!" },
+    });
+    const cookie = reg.headers.get("set-cookie").split(";")[0];
+
+    const extracted = await reqJson("/api/voice/start", {
+      method: "POST",
+      cookie,
+      body: { transcript: "Home, 20 minutes, no equipment, mild shoulder pain" },
+    });
+    assert.equal(extracted.status, 200);
+    assert.equal(extracted.json.safety.severity, "modify");
+    assert.equal(extracted.json.extracted.mode, "home");
+    assert.equal(extracted.json.extracted.minutesAvailable, 20);
+    assert.deepEqual(extracted.json.extracted.equipment, ["bodyweight"]);
+    assert.equal(extracted.json.needsConfirmation, true);
+
+    const stopped = await reqJson("/api/voice/start", {
+      method: "POST",
+      cookie,
+      body: { transcript: "Gym, 30 min, chest pain" },
+    });
+    assert.equal(stopped.status, 200);
+    assert.equal(stopped.json.safety.severity, "stop");
+    assert.equal(stopped.json.extracted, null);
+    assert.equal(stopped.json.needsConfirmation, false);
+  } finally {
+    User.findOne = origUserFindOne;
+    User.create = origUserCreate;
     server.close();
   }
 });
