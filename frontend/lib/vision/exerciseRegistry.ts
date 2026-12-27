@@ -5,6 +5,7 @@ export interface ExerciseTrackingEntry {
   slug: string;
   name: string;
   movement: string;
+  configKey?: string;
   trackingMode: TrackingMode;
   isWeighted: boolean;
   manualReason?: string;
@@ -59,7 +60,7 @@ const RAW_EXERCISE_TRACKING_LIST: Array<Omit<ExerciseTrackingEntry, "isWeighted"
     manualReason: "Machine arms obstruct shoulder and elbow landmarks.",
   },
   { slug: "dumbbell-shoulder-press", name: "Dumbbell Shoulder Press", movement: "vertical_push", trackingMode: "auto_count" },
-  { slug: "pike-push-up", name: "Pike Push-Up", movement: "vertical_push", trackingMode: "auto_count" },
+  { slug: "pike-push-up", name: "Pike Push-Up", movement: "vertical_push", configKey: "pike_push_up", trackingMode: "auto_count" },
   { slug: "dumbbell-row", name: "One-Arm Dumbbell Row", movement: "horizontal_pull", trackingMode: "auto_count" },
   { slug: "barbell-bent-over-row", name: "Barbell Bent-Over Row", movement: "horizontal_pull", trackingMode: "auto_count" },
   { slug: "seated-cable-row", name: "Seated Cable Row", movement: "horizontal_pull", trackingMode: "auto_count" },
@@ -86,7 +87,7 @@ const RAW_EXERCISE_TRACKING_LIST: Array<Omit<ExerciseTrackingEntry, "isWeighted"
   // Batch (d): hinge, calf, knee flexion
   { slug: "dumbbell-romanian-deadlift", name: "Dumbbell Romanian Deadlift", movement: "hinge", trackingMode: "auto_count" },
   { slug: "barbell-romanian-deadlift", name: "Barbell Romanian Deadlift", movement: "hinge", trackingMode: "auto_count" },
-  { slug: "glute-bridge", name: "Glute Bridge", movement: "hinge", trackingMode: "auto_count" },
+  { slug: "glute-bridge", name: "Glute Bridge", movement: "hinge", configKey: "glute_bridge", trackingMode: "auto_count" },
   { slug: "kettlebell-swing", name: "Kettlebell Hinge Swing", movement: "hinge", trackingMode: "auto_count" },
   {
     slug: "calf-raise",
@@ -141,10 +142,12 @@ export function buildCameraSetPayload(params: {
   entry: ExerciseTrackingEntry;
   repsOrSeconds: number;
   weightInput: string;
-}): { ok: true; weightKg: number; reps: number } | { ok: false; error: string } {
+}):
+  | { ok: true; weightKg: number; reps?: number; durationSeconds?: number }
+  | { ok: false; error: string } {
   const { entry, repsOrSeconds, weightInput } = params;
-  const reps = Math.max(0, Math.round(repsOrSeconds));
-  if (reps < 1) {
+  const value = Math.max(0, Math.round(repsOrSeconds));
+  if (value < 1) {
     return {
       ok: false,
       error:
@@ -154,6 +157,7 @@ export function buildCameraSetPayload(params: {
     };
   }
 
+  let weightKg = 0;
   if (entry.isWeighted) {
     const trimmed = String(weightInput ?? "").trim();
     const parsedWeight = Number(trimmed);
@@ -163,12 +167,16 @@ export function buildCameraSetPayload(params: {
         error: `Enter the weight in kg for ${entry.name} before saving.`,
       };
     }
-    return { ok: true, weightKg: parsedWeight, reps };
+    weightKg = parsedWeight;
+  } else {
+    const optionalWeight = Number(String(weightInput ?? "").trim());
+    weightKg = Number.isFinite(optionalWeight) && optionalWeight > 0 ? optionalWeight : 0;
   }
 
-  const optionalWeight = Number(String(weightInput ?? "").trim());
-  const weightKg = Number.isFinite(optionalWeight) && optionalWeight > 0 ? optionalWeight : 0;
-  return { ok: true, weightKg, reps };
+  if (entry.trackingMode === "timed_hold") {
+    return { ok: true, weightKg, durationSeconds: value };
+  }
+  return { ok: true, weightKg, reps: value };
 }
 
 export const EXERCISE_TRACKING_MAP: Record<string, ExerciseTrackingEntry> = Object.fromEntries(
@@ -190,7 +198,7 @@ export function resolveMovementConfig(exerciseId: string): MovementConfig {
       cameraTip: entry?.manualReason || MANUAL_ONLY_CONFIG.cameraTip,
     };
   }
-  const base = MOVEMENT_CONFIGS[entry.movement];
+  const base = MOVEMENT_CONFIGS[entry.configKey || entry.movement];
   if (!base) {
     return { ...MANUAL_ONLY_CONFIG, label: entry.name };
   }

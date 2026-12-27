@@ -29,8 +29,13 @@ const setLogSchema = new mongoose.Schema(
     },
     reps: {
       type: Number,
-      required: true,
       min: 1,
+      default: undefined,
+    },
+    durationSeconds: {
+      type: Number,
+      min: 1,
+      default: undefined,
     },
     rpe: {
       type: Number,

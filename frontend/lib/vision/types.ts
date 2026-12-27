@@ -73,6 +73,8 @@ export interface MovementConfig {
   holdThresholds?: {
     minAngleDeg: number;
     maxAngleDeg: number;
+    /** Minimum torso angle from vertical (e.g. 60° so plank only counts when horizontal) */
+    minTorsoLeanDeg?: number;
     maxTorsoLeanDeg?: number;
   };
   /** Joints drawn in the skeleton overlay */

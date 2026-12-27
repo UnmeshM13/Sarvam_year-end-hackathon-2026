@@ -80,24 +80,22 @@ describe("Phase 3: All 38 exercises & conservative auto-recognition", () => {
     }
   });
 
-  it("tracks timed_hold for plank and blocks counting on manual_only exercises", () => {
+  it("tracks timed_hold for plank only when horizontal and blocks counting on manual_only exercises", () => {
     const plankCfg = resolveMovementConfig("plank");
     expect(plankCfg.mode).toBe("timed_hold");
-    const straight = makeTripletPose(
-      POSE_IDX.LEFT_SHOULDER,
-      POSE_IDX.LEFT_HIP,
-      POSE_IDX.LEFT_ANKLE,
-      172
-    );
+    const horizPlank = makeBlankPose(0.95);
+    horizPlank[POSE_IDX.LEFT_SHOULDER] = { x: 0.2, y: 0.6, visibility: 0.95 };
+    horizPlank[POSE_IDX.LEFT_HIP] = { x: 0.5, y: 0.6, visibility: 0.95 };
+    horizPlank[POSE_IDX.LEFT_ANKLE] = { x: 0.8, y: 0.6, visibility: 0.95 };
     let s = createEngineState(plankCfg);
-    s = processFrame(s, plankCfg, straight, { timestampMs: 1000, smoothingAlpha: 1 });
-    s = processFrame(s, plankCfg, straight, { timestampMs: 1400, smoothingAlpha: 1 });
+    s = processFrame(s, plankCfg, horizPlank, { timestampMs: 1000, smoothingAlpha: 1 });
+    s = processFrame(s, plankCfg, horizPlank, { timestampMs: 1400, smoothingAlpha: 1 });
     expect(s.holdSeconds).toBe(0.4);
 
     for (const manualSlug of ["leg-press-machine", "barbell-bench-press", "calf-raise", "dead-bug"]) {
       const cfg = resolveMovementConfig(manualSlug);
       expect(cfg.mode).toBe("manual_only");
-      const out = processFrame(createEngineState(cfg), cfg, straight);
+      const out = processFrame(createEngineState(cfg), cfg, horizPlank);
       expect(out.visible).toBe(false);
       expect(out.count).toBe(0);
     }
@@ -148,5 +146,56 @@ describe("Phase 3: All 38 exercises & conservative auto-recognition", () => {
     expect(
       buildCameraSetPayload({ entry: bwSquat, repsOrSeconds: 12, weightInput: "" })
     ).toEqual({ ok: true, weightKg: 0, reps: 12 });
+  });
+
+  it("Step 2: plank counts hold seconds ONLY when horizontal, and saves durationSeconds instead of reps", () => {
+    const plankCfg = resolveMovementConfig("plank");
+    // Standing straight upright: shoulder directly above hip above ankle (angle=180°, torsoLean=0°)
+    const standing = makeBlankPose(0.95);
+    standing[POSE_IDX.LEFT_SHOULDER] = { x: 0.5, y: 0.2, visibility: 0.95 };
+    standing[POSE_IDX.LEFT_HIP] = { x: 0.5, y: 0.5, visibility: 0.95 };
+    standing[POSE_IDX.LEFT_ANKLE] = { x: 0.5, y: 0.85, visibility: 0.95 };
+
+    let s = createEngineState(plankCfg);
+    s = processFrame(s, plankCfg, standing, { timestampMs: 1000, smoothingAlpha: 1 });
+    s = processFrame(s, plankCfg, standing, { timestampMs: 1500, smoothingAlpha: 1 });
+    expect(s.holdSeconds).toBe(0);
+
+    // Horizontal plank: shoulder-hip-ankle along a horizontal line (torsoLean ~90°, angle ~180°)
+    const horizontal = makeBlankPose(0.95);
+    horizontal[POSE_IDX.LEFT_SHOULDER] = { x: 0.2, y: 0.6, visibility: 0.95 };
+    horizontal[POSE_IDX.LEFT_HIP] = { x: 0.5, y: 0.6, visibility: 0.95 };
+    horizontal[POSE_IDX.LEFT_ANKLE] = { x: 0.8, y: 0.6, visibility: 0.95 };
+
+    s = processFrame(s, plankCfg, horizontal, { timestampMs: 2000, smoothingAlpha: 1 });
+    s = processFrame(s, plankCfg, horizontal, { timestampMs: 2500, smoothingAlpha: 1 });
+    expect(s.holdSeconds).toBe(0.5);
+
+    const payload = buildCameraSetPayload({
+      entry: EXERCISE_TRACKING_MAP["plank"],
+      repsOrSeconds: 30,
+      weightInput: "",
+    });
+    expect(payload).toEqual({ ok: true, weightKg: 0, durationSeconds: 30 });
+    expect("reps" in payload).toBe(false);
+  });
+
+  it("Step 2: counts full reps for glute-bridge, pike-push-up, and barbell-romanian-deadlift", () => {
+    const cases: Array<{ slug: string; startDeg: number; targetDeg: number }> = [
+      { slug: "glute-bridge", startDeg: 125, targetDeg: 170 },
+      { slug: "pike-push-up", startDeg: 165, targetDeg: 95 },
+      { slug: "barbell-romanian-deadlift", startDeg: 170, targetDeg: 105 },
+    ];
+
+    for (const tc of cases) {
+      const cfg = resolveMovementConfig(tc.slug);
+      const { a, vertex, b } = cfg.primaryJoints.left;
+      let s = createEngineState(cfg);
+      s = processFrame(s, cfg, makeTripletPose(a, vertex, b, tc.startDeg), { smoothingAlpha: 1 });
+      s = processFrame(s, cfg, makeTripletPose(a, vertex, b, tc.targetDeg), { smoothingAlpha: 1 });
+      expect(s.count, `${tc.slug} should not count at target`).toBe(0);
+      s = processFrame(s, cfg, makeTripletPose(a, vertex, b, tc.startDeg), { smoothingAlpha: 1 });
+      expect(s.count, `${tc.slug} should count 1 rep`).toBe(1);
+    }
   });
 });

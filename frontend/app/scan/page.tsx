@@ -326,7 +326,6 @@ export default function ScanPage() {
       return;
     }
 
-    const repsValue = built.reps;
     const weightValue = built.weightKg;
 
     try {
@@ -347,16 +346,18 @@ export default function ScanPage() {
           exerciseId: selectedEntry.slug,
           setNo,
           weightKg: weightValue,
-          reps: repsValue,
+          ...(built.durationSeconds !== undefined
+            ? { durationSeconds: built.durationSeconds }
+            : { reps: built.reps }),
           clientEventId,
         }),
       });
       const updatedSets = [...(active.workout.sets || []), res.set];
       saveLocalActiveWorkout({ ...active.workout, sets: updatedSets });
       setSavedMsg(
-        isHold
-          ? `Saved ${repsValue}s hold for ${selectedEntry.name} (Set ${setNo}).`
-          : `Saved ${repsValue} reps for ${selectedEntry.name} (Set ${setNo}).`
+        built.durationSeconds !== undefined
+          ? `Saved ${built.durationSeconds}s hold for ${selectedEntry.name} (Set ${setNo}).`
+          : `Saved ${built.reps} reps for ${selectedEntry.name} (Set ${setNo}).`
       );
     } catch {
       setSavedMsg("Could not save set. Sign in and try again.");

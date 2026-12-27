@@ -20,17 +20,22 @@ const patchWorkoutSchema = z.object({
   markAvailable: z.string().trim().toLowerCase().min(1).max(40).optional(),
 });
 
-const logSetSchema = z.object({
-  exerciseId: z.string().trim().min(1).max(80),
-  setNo: z.number().int().min(1).max(100),
-  weightKg: z.number().min(0).max(1000),
-  reps: z.number().int().min(1).max(500),
-  rpe: z.number().min(1).max(10).optional(),
-  rir: z.number().int().min(0).max(10).optional(),
-  restSecondsActual: z.number().min(0).max(3600).optional(),
-  clientEventId: z.string().trim().min(4).max(120),
-  note: z.string().max(400).optional(),
-});
+const logSetSchema = z
+  .object({
+    exerciseId: z.string().trim().min(1).max(80),
+    setNo: z.number().int().min(1).max(100),
+    weightKg: z.number().min(0).max(1000),
+    reps: z.number().int().min(1).max(500).optional(),
+    durationSeconds: z.number().int().min(1).max(3600).optional(),
+    rpe: z.number().min(1).max(10).optional(),
+    rir: z.number().int().min(0).max(10).optional(),
+    restSecondsActual: z.number().min(0).max(3600).optional(),
+    clientEventId: z.string().trim().min(4).max(120),
+    note: z.string().max(400).optional(),
+  })
+  .refine((d) => d.reps !== undefined || d.durationSeconds !== undefined, {
+    message: "Either reps or durationSeconds is required",
+  });
 
 const STALE_SESSION_MS = 12 * 60 * 60 * 1000;
 
@@ -275,6 +280,7 @@ async function addSetLog(req, res, next) {
       setNo: parsed.data.setNo,
       weightKg: parsed.data.weightKg,
       reps: parsed.data.reps,
+      durationSeconds: parsed.data.durationSeconds,
       rpe: parsed.data.rpe,
       rir: parsed.data.rir,
       restSecondsActual: parsed.data.restSecondsActual,
@@ -297,6 +303,7 @@ async function addSetLog(req, res, next) {
 const patchSetSchema = z.object({
   weightKg: z.number().min(0).max(1000).optional(),
   reps: z.number().int().min(1).max(500).optional(),
+  durationSeconds: z.number().int().min(1).max(3600).optional(),
   rpe: z.number().min(1).max(10).nullable().optional(),
   rir: z.number().int().min(0).max(10).nullable().optional(),
 });
@@ -314,6 +321,7 @@ async function updateSetLog(req, res, next) {
     const update = {};
     if (parsed.data.weightKg !== undefined) update.weightKg = parsed.data.weightKg;
     if (parsed.data.reps !== undefined) update.reps = parsed.data.reps;
+    if (parsed.data.durationSeconds !== undefined) update.durationSeconds = parsed.data.durationSeconds;
     if (parsed.data.rpe !== undefined) update.rpe = parsed.data.rpe === null ? undefined : parsed.data.rpe;
     if (parsed.data.rir !== undefined) update.rir = parsed.data.rir === null ? undefined : parsed.data.rir;
 

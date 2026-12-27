@@ -268,7 +268,8 @@ export default function HistoryPage() {
                           >
                             <span className="text-[#F5F7FA]">
                               {s.exerciseId} · S{s.setNo}:{" "}
-                              {s.weightKg > 0 ? `${s.weightKg} kg` : "BW"} × {s.reps}
+                              {s.weightKg > 0 ? `${s.weightKg} kg` : "BW"}{" "}
+                              {s.durationSeconds !== undefined ? `· ${s.durationSeconds}s hold` : `× ${s.reps ?? 0}`}
                             </span>
                             <span className="text-[#A7B0BE]">
                               {[

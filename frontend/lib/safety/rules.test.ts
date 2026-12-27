@@ -34,4 +34,11 @@ describe("Frontend safety rules parity", () => {
     const res = checkSafety("feeling good today, 20 minutes dumbbells");
     expect(res.severity).toBe("none");
   });
+
+  it("only triggers stop on sharp/shooting when describing pain", () => {
+    expect(checkSafety("shooting a gym video today").severity).toBe("none");
+    expect(checkSafety("sharp focus for squats").severity).toBe("none");
+    expect(checkSafety("sharp pain in my knee").severity).toBe("stop");
+    expect(checkSafety("shooting pain down my leg").severity).toBe("stop");
+  });
 });

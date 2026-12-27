@@ -99,7 +99,8 @@ export interface SetLogItem {
   exerciseId: string;
   setNo: number;
   weightKg: number;
-  reps: number;
+  reps?: number;
+  durationSeconds?: number;
   rpe?: number;
   rir?: number;
   clientEventId: string;

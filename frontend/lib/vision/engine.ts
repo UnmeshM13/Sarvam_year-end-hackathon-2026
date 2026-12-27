@@ -136,14 +136,21 @@ export function processFrame(
   let cue: PoseCue = config.cues.good;
 
   if (config.mode === "timed_hold" && config.holdThresholds) {
-    const { minAngleDeg, maxAngleDeg, maxTorsoLeanDeg } = config.holdThresholds;
+    const { minAngleDeg, maxAngleDeg, minTorsoLeanDeg, maxTorsoLeanDeg } = config.holdThresholds;
     const bodyStraight = angle >= minAngleDeg && angle <= maxAngleDeg;
     const torsoOk =
-      maxTorsoLeanDeg === undefined || torsoAngle === null || torsoAngle <= maxTorsoLeanDeg;
+      (minTorsoLeanDeg === undefined || (torsoAngle !== null && torsoAngle >= minTorsoLeanDeg)) &&
+      (maxTorsoLeanDeg === undefined || torsoAngle === null || torsoAngle <= maxTorsoLeanDeg);
 
     if (bodyStraight && torsoOk) {
       phase = "hold";
-      if (prev.visible && prev.lastTimestampMs !== null && timestampMs !== null && timestampMs > prev.lastTimestampMs) {
+      if (
+        prev.visible &&
+        prev.phase === "hold" &&
+        prev.lastTimestampMs !== null &&
+        timestampMs !== null &&
+        timestampMs > prev.lastTimestampMs
+      ) {
         const dtSec = Math.min(0.5, (timestampMs - prev.lastTimestampMs) / 1000);
         holdSeconds = Math.round((holdSeconds + dtSec) * 10) / 10;
       }

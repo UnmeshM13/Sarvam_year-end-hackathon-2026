@@ -3,19 +3,21 @@ import React from "react";
 interface SetRowProps {
   setNo: number;
   weightKg: number;
-  reps: number;
+  reps?: number;
+  durationSeconds?: number;
   rpe?: number;
   rir?: number;
   done?: boolean;
 }
 
-export function SetRow({ setNo, weightKg, reps, rpe, rir, done = true }: SetRowProps) {
+export function SetRow({ setNo, weightKg, reps, durationSeconds, rpe, rir, done = true }: SetRowProps) {
   return (
     <div className="flex items-center justify-between rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 py-2 min-h-[48px]">
       <div className="flex items-center gap-3">
         <span className="text-[14px] font-semibold text-[#A7B0BE]">Set {setNo}</span>
         <span className="text-[16px] font-semibold text-[#F5F7FA] tabular-nums">
-          {weightKg > 0 ? `${weightKg} kg` : "Bodyweight"} × {reps}
+          {weightKg > 0 ? `${weightKg} kg` : "Bodyweight"}{" "}
+          {durationSeconds !== undefined ? `· ${durationSeconds}s hold` : `× ${reps ?? 0}`}
         </span>
       </div>
       <div className="flex items-center gap-2 text-[14px]">

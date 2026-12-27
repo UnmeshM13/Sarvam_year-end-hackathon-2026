@@ -171,6 +171,11 @@ test("Test 3: Safety rules catch English, Hinglish, and Hindi hard stops", () =>
   const mild = checkSafety("mild pain in my left shoulder");
   assert.equal(mild.severity, "modify");
   assert.ok(mild.affectedAreas.includes("shoulder"));
+
+  // "sharp" / "shooting" without pain must NOT trigger a safety stop
+  assert.equal(checkSafety("shooting a workout video").severity, "none");
+  assert.equal(checkSafety("sharp focus on form").severity, "none");
+  assert.equal(checkSafety("shooting pain in my lower back").severity, "stop");
 });
 
 test("Test 5 & 13: Voice intent parser handles Hindi/English/Hinglish and confirms values", () => {
@@ -459,6 +464,16 @@ test("API Auth, Roles, Ownership, bcrypt, Offline Safety Stop & Duplicate Set Pr
     assert.equal(set1Dup.status, 200);
     assert.equal(set1Dup.json.duplicate, true);
     assert.equal(sets.length, 1);
+
+    // Timed hold saves durationSeconds without requiring reps
+    const holdSet = await reqJson(baseUrl, `/api/workouts/${workoutAId}/sets`, {
+      method: "POST",
+      cookie: cookieA,
+      body: { exerciseId: "plank", setNo: 1, weightKg: 0, durationSeconds: 35, clientEventId: "evt-plank-1" },
+    });
+    assert.equal(holdSet.status, 201);
+    assert.equal(holdSet.json.set.durationSeconds, 35);
+    assert.equal(holdSet.json.set.reps, undefined);
 
     // Origin mismatch on state-changing request -> 403
     const badOrigin = await reqJson(baseUrl, "/api/safety", {

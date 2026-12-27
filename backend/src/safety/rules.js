@@ -16,7 +16,8 @@ const HARD_STOP_RULES = [
     id: "sharp_stabbing_pain",
     label: "Sharp or stabbing pain",
     patterns: [
-      /\b(sharp|stabbing|shooting|sudden\s+severe|piercing)\s*(pain|ache)?\b/i,
+      /\b(sharp|stabbing|shooting|sudden\s+severe|piercing)\s+(?:\w+\s+){0,2}(pain|ache|hurt(ing)?|dard)\b/i,
+      /\b(pain|ache|dard)\s+(?:is\s+|feels\s+)?(sharp|stabbing|shooting|piercing)\b/i,
       /\b(tez|teekha|tikha|bhayankar|achanak)\s*dard\b/i,
       /ते[ज़ज]\s*दर्द/u,
       /तीखा\s*दर्द/u,

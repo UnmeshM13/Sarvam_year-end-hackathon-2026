@@ -390,10 +390,10 @@ export default function WorkoutPage() {
           exerciseId: lastSet.exerciseId,
           setNo: lastSet.setNo,
           oldWeightKg: lastSet.weightKg,
-          oldReps: lastSet.reps,
+          oldReps: lastSet.reps ?? 0,
           newWeightKg:
             typeof intent.weightKg === "number" ? intent.weightKg : lastSet.weightKg,
-          newReps: typeof intent.reps === "number" ? intent.reps : lastSet.reps,
+          newReps: typeof intent.reps === "number" ? intent.reps : (lastSet.reps ?? 1),
           ambiguous: intent.ambiguous,
           sourceLabel: `"${text}"`,
         });
@@ -785,6 +785,7 @@ export default function WorkoutPage() {
                   setNo={s.setNo}
                   weightKg={s.weightKg}
                   reps={s.reps}
+                  durationSeconds={s.durationSeconds}
                   rir={s.rir}
                   rpe={s.rpe}
                 />
