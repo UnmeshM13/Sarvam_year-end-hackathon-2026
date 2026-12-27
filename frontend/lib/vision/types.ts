@@ -13,7 +13,7 @@ export type CameraView = "side" | "front" | "side_or_front" | "any";
 
 export interface PoseCue {
   id: string;
-  severity: "ok" | "warn";
+  severity: "ok" | "warn" | "unknown";
   message: string;
   hinglish: string;
   highlightJoints: number[];

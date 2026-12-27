@@ -108,3 +108,164 @@ export function getReviewedSafetyCopy(code?: string | null): ReviewedSafetyCopy 
     textOnlyTts: "Speech output is not supported for this language — on-screen text is shown instead.",
   };
 }
+
+/**
+ * Fixed, reviewed translations for camera form cues.
+ * Only languages with reviewed entries here are spoken; others show English text and stay silent.
+ */
+export const REVIEWED_CUE_TRANSLATIONS: Record<
+  string,
+  Partial<Record<"en-IN" | "hi-IN" | "hinglish", string>>
+> = {
+  good: {
+    "en-IN": "Good posture — keep moving smoothly.",
+    "hi-IN": "सही पोस्चर है — आराम से रेप पूरा करें।",
+    hinglish: "Sahi posture hai — aaram se rep poora karo.",
+  },
+  shallow_depth: {
+    "en-IN": "Go a bit deeper — bend closer to knee height before standing up.",
+    "hi-IN": "थोड़ा और नीचे जाएं, फिर खड़े हों।",
+    hinglish: "Thoda aur neeche jaao, phir khade ho.",
+  },
+  forward_lean: {
+    "en-IN": "Keep your chest up — avoid leaning too far forward.",
+    "hi-IN": "सीना ऊपर रखें — ज़्यादा आगे न झुकें।",
+    hinglish: "Seena upar rakho — zyada aage mat jhuko.",
+  },
+  knee_cave: {
+    "en-IN": "Push your knees gently outward over your toes.",
+    "hi-IN": "घुटने बाहर की तरफ रखें, अंदर न गिरने दें।",
+    hinglish: "Ghutne bahar ki taraf rakho, andar mat girne do.",
+  },
+  uneven_hips: {
+    "en-IN": "Keep both hips level and share weight evenly on both feet.",
+    "hi-IN": "दोनों पैरों पर बराबर वज़न रखें।",
+    hinglish: "Dono pairon par barabar wazan rakho.",
+  },
+  shallow_lunge: {
+    "en-IN": "Lower your back knee gently closer to the floor.",
+    "hi-IN": "पिछला घुटना थोड़ा और नीचे लाएं।",
+    hinglish: "Pichla ghutna thoda aur neeche lao.",
+  },
+  lunge_lean: {
+    "en-IN": "Keep your torso tall instead of leaning over the front knee.",
+    "hi-IN": "कमर सीधी रखें, आगे न झुकें।",
+    hinglish: "Seena seedha rakho, aage mat jhuko.",
+  },
+  shallow_push: {
+    "en-IN": "Bend elbows closer to 90 degrees for a full range rep.",
+    "hi-IN": "कोहनी थोड़ा और मोड़ें, पूरा रेप करें।",
+    hinglish: "Kohni thoda aur modo, full range mein jao.",
+  },
+  shallow_press: {
+    "en-IN": "Press fully overhead without arching your lower back.",
+    "hi-IN": "हाथ पूरा ऊपर ले जाएं, कमर न झुकाएं।",
+    hinglish: "Haath poora upar le jao, kamar mat jhukao.",
+  },
+  shallow_row: {
+    "en-IN": "Pull your elbow closer toward your ribs before extending.",
+    "hi-IN": "कोहनी थोड़ा और पीछे खींचें।",
+    hinglish: "Kohni thoda aur peeche kheencho.",
+  },
+  shallow_pulldown: {
+    "en-IN": "Drive elbows further down toward your sides.",
+    "hi-IN": "कोहनी थोड़ा और नीचे लाएं।",
+    hinglish: "Kohni thoda aur neeche lao.",
+  },
+  shallow_curl: {
+    "en-IN": "Curl higher with elbows steady at your ribs.",
+    "hi-IN": "हाथ पूरा ऊपर कर्ल करें, कोहनी स्थिर रखें।",
+    hinglish: "Haath poora upar curl karo, kohni mat hilaao.",
+  },
+  curl_swing: {
+    "en-IN": "Avoid swinging your back — keep torso tall.",
+    "hi-IN": "कमर न झुलाएं, सीधे खड़े रहें।",
+    hinglish: "Kamar mat jhulaao, seedhe khade raho.",
+  },
+  shallow_extension: {
+    "en-IN": "Extend arms more fully while keeping upper arms steady.",
+    "hi-IN": "कोहनी पूरी सीधी करें, ऊपरी बांह स्थिर रखें।",
+    hinglish: "Kohni poori seedhi karo, upper arm steady rakho.",
+  },
+  shallow_raise: {
+    "en-IN": "Lift smoothly up to shoulder height.",
+    "hi-IN": "हाथ कंधे की ऊंचाई तक उठाएं।",
+    hinglish: "Haath kandhe ki height tak uthao.",
+  },
+  shallow_hinge: {
+    "en-IN": "Push hips a bit further back with a flat back.",
+    "hi-IN": "हिप्स थोड़ा और पीछे भेजें, पीठ सीधी रखें।",
+    hinglish: "Hips thoda aur peeche bhejo, peeth seedhi rakho.",
+  },
+  plank_sag: {
+    "en-IN": "Align hips with shoulders and ankles — avoid sagging or piking.",
+    "hi-IN": "हिप्स को कंधों और एड़ियों की सीध में रखें।",
+    hinglish: "Hips seedhi line mein lao — neeche ya upar mat hone do.",
+  },
+};
+
+export interface ResolvedCueSpeech {
+  displayText: string;
+  hasReviewedTranslation: boolean;
+  shouldSpeak: boolean;
+  ttsText: string | null;
+  ttsLanguageCode: string | null;
+}
+
+export function resolveCueForLanguage(
+  cue: { id: string; message: string; hinglish?: string; severity?: string },
+  languageCode?: string | null
+): ResolvedCueSpeech {
+  const langOpt = getLanguageOption(languageCode);
+  const reviewedMap = REVIEWED_CUE_TRANSLATIONS[cue.id];
+  const reviewed =
+    reviewedMap &&
+    (langOpt.code === "en-IN" || langOpt.code === "hi-IN" || langOpt.code === "hinglish")
+      ? reviewedMap[langOpt.code]
+      : undefined;
+
+  if (reviewed) {
+    const canSpeak =
+      cue.severity !== "unknown" &&
+      langOpt.bulbulSupported &&
+      Boolean(langOpt.ttsCode);
+    return {
+      displayText: reviewed,
+      hasReviewedTranslation: true,
+      shouldSpeak: canSpeak,
+      ttsText: canSpeak ? reviewed : null,
+      ttsLanguageCode: canSpeak ? langOpt.ttsCode : null,
+    };
+  }
+
+  // No reviewed translation for this language -> show English text and do NOT speak it as that language
+  return {
+    displayText: cue.message,
+    hasReviewedTranslation: false,
+    shouldSpeak: false,
+    ttsText: null,
+    ttsLanguageCode: null,
+  };
+}
+
+export function resolveRepSpokenText(
+  count: number,
+  languageCode?: string | null
+): { shouldSpeak: boolean; text: string | null; languageCode: string | null } {
+  const langOpt = getLanguageOption(languageCode);
+  if (!langOpt.bulbulSupported || !langOpt.ttsCode) {
+    return { shouldSpeak: false, text: null, languageCode: null };
+  }
+  if (langOpt.code === "hi-IN") {
+    return { shouldSpeak: true, text: `अच्छा रेप ${count}`, languageCode: langOpt.ttsCode };
+  }
+  if (langOpt.code === "hinglish") {
+    return { shouldSpeak: true, text: `Badhiya rep ${count}`, languageCode: langOpt.ttsCode };
+  }
+  if (langOpt.code === "en-IN") {
+    return { shouldSpeak: true, text: `Good rep ${count}`, languageCode: langOpt.ttsCode };
+  }
+  // No reviewed translation for this language -> do not speak English as that language
+  return { shouldSpeak: false, text: null, languageCode: null };
+}
+

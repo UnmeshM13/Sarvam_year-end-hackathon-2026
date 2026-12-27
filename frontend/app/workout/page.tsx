@@ -237,11 +237,19 @@ export default function WorkoutPage() {
   // Sync suggested weight when switching exercises (user may always change it)
   useEffect(() => {
     if (!currentExercise) return;
+    const isBodyweightOnly = currentExercise.equipment.every(
+      (eq) => eq === "bodyweight" || eq === "bench"
+    );
     if (
       typeof currentExercise.suggestedWeightKg === "number" &&
-      Number.isFinite(currentExercise.suggestedWeightKg)
+      Number.isFinite(currentExercise.suggestedWeightKg) &&
+      currentExercise.suggestedWeightKg > 0
     ) {
       setWeightInput(String(currentExercise.suggestedWeightKg));
+    } else if (isBodyweightOnly) {
+      setWeightInput("0");
+    } else {
+      setWeightInput("10");
     }
     setRepsInput(String(currentExercise.repRange.min || 10));
     setRirInput("");
@@ -394,14 +402,15 @@ export default function WorkoutPage() {
 
       if (intent.intent === "log_set" && currentExercise) {
         setPendingCorrection(null);
+        const missingReps = typeof intent.reps !== "number" || intent.reps < 1;
         setPendingSet({
           exerciseId: currentExercise.exerciseId,
           exerciseName: currentExercise.name,
           weightKg: intent.weightKg ?? 0,
-          reps: intent.reps ?? 10,
+          reps: missingReps ? (currentExercise.repRange.min || 10) : intent.reps!,
           rir: intent.rir,
           rpe: intent.rpe,
-          ambiguous: intent.ambiguous,
+          ambiguous: Boolean(intent.ambiguous || missingReps),
           sourceLabel: `"${text}"`,
           clientEventId: makeClientEventId(),
         });
@@ -712,9 +721,21 @@ export default function WorkoutPage() {
                 {currentExercise.repRange.max} reps · Rest {currentExercise.restSeconds}s
               </p>
             </div>
-            <Button variant="secondary" className="text-[14px] px-3" onClick={() => handleOpenSwaps()}>
-              Swap
-            </Button>
+            <div className="flex gap-1.5 shrink-0">
+              <Button
+                variant="secondary"
+                className="text-[13px] px-3"
+                onClick={async () => {
+                  await persistPosition(selectedIdx);
+                  router.push("/scan");
+                }}
+              >
+                Camera
+              </Button>
+              <Button variant="secondary" className="text-[13px] px-3" onClick={() => handleOpenSwaps()}>
+                Swap
+              </Button>
+            </div>
           </div>
 
           <ul className="list-disc pl-5 text-[14px] text-[#A7B0BE] space-y-1">

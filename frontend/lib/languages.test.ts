@@ -5,6 +5,8 @@ import {
   isBulbulSupported,
   isVoiceSafetyVerified,
   getReviewedSafetyCopy,
+  resolveCueForLanguage,
+  resolveRepSpokenText,
 } from "./languages";
 
 describe("Phase 4: Languages & voice safety gating", () => {
@@ -39,5 +41,30 @@ describe("Phase 4: Languages & voice safety gating", () => {
     expect(getReviewedSafetyCopy("hi-IN").stopTitle).toMatch(/व्यायाम बंद/);
     expect(getReviewedSafetyCopy("en-IN").stopTitle).toMatch(/Stop Exercising/);
     expect(getReviewedSafetyCopy("ta-IN").voiceSafetyUnavailable).toMatch(/Stop button/i);
+  });
+
+  it("Bug 2: speaks reviewed form cues and falls back to silent English when unreviewed", () => {
+    const cue = {
+      id: "forward_lean",
+      message: "Keep your chest up — avoid leaning too far forward.",
+      hinglish: "Seena upar rakho — zyada aage mat jhuko.",
+    };
+
+    const hi = resolveCueForLanguage(cue, "hi-IN");
+    expect(hi.hasReviewedTranslation).toBe(true);
+    expect(hi.shouldSpeak).toBe(true);
+    expect(hi.ttsLanguageCode).toBe("hi-IN");
+    expect(hi.displayText).toMatch(/सीना ऊपर/);
+
+    // Tamil has Bulbul TTS, but NO reviewed form cue translations yet -> show English, do NOT speak
+    const ta = resolveCueForLanguage(cue, "ta-IN");
+    expect(ta.hasReviewedTranslation).toBe(false);
+    expect(ta.displayText).toBe(cue.message);
+    expect(ta.shouldSpeak).toBe(false);
+    expect(ta.ttsText).toBeNull();
+    expect(ta.ttsLanguageCode).toBeNull();
+
+    expect(resolveRepSpokenText(3, "ta-IN").shouldSpeak).toBe(false);
+    expect(resolveRepSpokenText(3, "hi-IN").shouldSpeak).toBe(true);
   });
 });

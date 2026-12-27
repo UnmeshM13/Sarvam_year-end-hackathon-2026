@@ -5,14 +5,21 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { BottomNav } from "@/components/BottomNav";
-import { apiFetch, EQUIPMENT_OPTIONS, type WorkoutRecord } from "@/lib/api";
-import { getLanguageOption, getReviewedSafetyCopy } from "@/lib/languages";
+import { apiFetch, EQUIPMENT_OPTIONS, type SetLogItem, type WorkoutRecord } from "@/lib/api";
+import { saveLocalActiveWorkout } from "@/lib/offline/storage";
+import {
+  getLanguageOption,
+  getReviewedSafetyCopy,
+  resolveCueForLanguage,
+  resolveRepSpokenText,
+} from "@/lib/languages";
 import { PoseCameraController } from "@/lib/vision/camera";
 import { createEngineState } from "@/lib/vision/engine";
 import {
   EXERCISE_TRACKING_LIST,
   EXERCISE_TRACKING_MAP,
   TRACKING_MODE_LABEL,
+  buildCameraSetPayload,
   resolveMovementConfig,
 } from "@/lib/vision/exerciseRegistry";
 import {
@@ -63,7 +70,7 @@ export default function ScanPage() {
     createEngineState(resolveMovementConfig("bodyweight-squat"))
   );
   const [manualReps, setManualReps] = useState("10");
-  const [manualWeight, setManualWeight] = useState("0");
+  const [manualWeight, setManualWeight] = useState("");
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [voiceCoach, setVoiceCoach] = useState(true);
   const voiceCoachRef = useRef(true);
@@ -143,6 +150,10 @@ export default function ScanPage() {
           w.currentExerciseId || w.plan?.exercises?.[0]?.exerciseId || null;
         if (candidateId && EXERCISE_TRACKING_MAP[candidateId]) {
           selectExercise(candidateId);
+          const plannedEx = w.plan?.exercises?.find((e) => e.exerciseId === candidateId);
+          if (typeof plannedEx?.suggestedWeightKg === "number" && plannedEx.suggestedWeightKg > 0) {
+            setManualWeight(String(plannedEx.suggestedWeightKg));
+          }
         }
       })
       .catch(() => {});
@@ -156,8 +167,20 @@ export default function ScanPage() {
     if (!controllerRef.current) {
       controllerRef.current = new PoseCameraController(activeConfig, {
         onState: (next) => setEngineState(next),
-        onRepCompleted: (count) => speakCoachCue(`Good rep ${count}.`, `rep-${count}`),
-        onWarnCue: (message, cueId) => speakCoachCue(message, cueId),
+        onRepCompleted: (count) => {
+          const repSpeech = resolveRepSpokenText(count, userLanguageRef.current);
+          if (repSpeech.shouldSpeak && repSpeech.text) {
+            speakCoachCue(repSpeech.text, `rep-${count}`);
+          }
+        },
+        onWarnCue: (_message, cueId) => {
+          const latestCue = controllerRef.current?.getState().cue;
+          if (!latestCue) return;
+          const resolved = resolveCueForLanguage(latestCue, userLanguageRef.current);
+          if (resolved.shouldSpeak && resolved.ttsText) {
+            speakCoachCue(resolved.ttsText, cueId);
+          }
+        },
         onPoseFrame: (landmarks, aspectRatio) => {
           if (!autoDetectRef.current) return;
           const now = Date.now();
@@ -287,21 +310,24 @@ export default function ScanPage() {
     const isManual = selectedEntry.trackingMode === "manual_only";
     const isHold = selectedEntry.trackingMode === "timed_hold";
 
-    const repsValue = isManual
-      ? Math.max(0, Math.round(Number(manualReps) || 0))
+    const repsOrSeconds = isManual
+      ? Number(manualReps) || 0
       : isHold
-        ? Math.max(0, Math.round(engineState.holdSeconds))
+        ? engineState.holdSeconds
         : engineState.count;
-    const weightValue = isManual ? Math.max(0, Number(manualWeight) || 0) : 0;
 
-    if (repsValue < 1) {
-      setSavedMsg(
-        isHold
-          ? "Hold for at least 1 second before saving."
-          : "Complete or add at least 1 rep before saving."
-      );
+    const built = buildCameraSetPayload({
+      entry: selectedEntry,
+      repsOrSeconds,
+      weightInput: manualWeight,
+    });
+    if (!built.ok) {
+      setSavedMsg(built.error);
       return;
     }
+
+    const repsValue = built.reps;
+    const weightValue = built.weightKg;
 
     try {
       const active = await apiFetch<{ workout: WorkoutRecord | null }>("/api/workouts/active");
@@ -315,7 +341,7 @@ export default function ScanPage() {
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
           : `cam-${Date.now()}`;
-      await apiFetch(`/api/workouts/${active.workout._id}/sets`, {
+      const res = await apiFetch<{ set: SetLogItem }>(`/api/workouts/${active.workout._id}/sets`, {
         method: "POST",
         body: JSON.stringify({
           exerciseId: selectedEntry.slug,
@@ -325,6 +351,8 @@ export default function ScanPage() {
           clientEventId,
         }),
       });
+      const updatedSets = [...(active.workout.sets || []), res.set];
+      saveLocalActiveWorkout({ ...active.workout, sets: updatedSets });
       setSavedMsg(
         isHold
           ? `Saved ${repsValue}s hold for ${selectedEntry.name} (Set ${setNo}).`
@@ -542,45 +570,78 @@ export default function ScanPage() {
                 </div>
               </div>
 
-              <div
-                className={`rounded-[12px] border p-3 flex items-start justify-between gap-2 ${
-                  engineState.cue.severity === "warn"
-                    ? "border-[#FF6B6B] bg-[#2A1719]"
-                    : "border-[#B8F34A]/60 bg-[#192413]"
-                }`}
-              >
-                <div className="space-y-0.5">
-                  <p className="text-[12px] font-bold uppercase text-[#F5F7FA]">
-                    {engineState.cue.severity === "warn" ? "POSTURE FIX" : "POSTURE OK"}
-                  </p>
-                  <p className="text-[14px] font-medium text-[#F5F7FA]">
-                    {engineState.cue.message}
-                  </p>
-                  <p className="text-[12px] text-[#A7B0BE]">{engineState.cue.hinglish}</p>
-                  {!getLanguageOption(userLanguage).bulbulSupported ? (
-                    <p className="text-[11px] text-[#A7B0BE]">
-                      {getReviewedSafetyCopy(userLanguage).textOnlyTts}
-                    </p>
-                  ) : null}
-                </div>
-                {getLanguageOption(userLanguage).bulbulSupported ? (
-                  <button
-                    type="button"
-                    onClick={() => setVoiceCoach((v) => !v)}
-                    className={`shrink-0 rounded-[10px] border px-2.5 py-2 text-[12px] font-semibold min-h-[40px] ${
-                      voiceCoach
-                        ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                        : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+              {(() => {
+                const isUnknown = !engineState.visible || engineState.cue.severity === "unknown";
+                const resolvedCue = resolveCueForLanguage(engineState.cue, userLanguage);
+                const canSpeak = resolvedCue.shouldSpeak;
+                return (
+                  <div
+                    className={`rounded-[12px] border p-3 flex items-start justify-between gap-2 ${
+                      isUnknown
+                        ? "border-[#2C323D] bg-[#0F1115]"
+                        : engineState.cue.severity === "warn"
+                          ? "border-[#FF6B6B] bg-[#2A1719]"
+                          : "border-[#B8F34A]/60 bg-[#192413]"
                     }`}
                   >
-                    {voiceCoach ? "Voice ON" : "Voice OFF"}
-                  </button>
-                ) : (
-                  <span className="shrink-0 rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-2.5 py-2 text-[12px] font-semibold text-[#A7B0BE]">
-                    Text only
+                    <div className="space-y-0.5">
+                      <p className="text-[12px] font-bold uppercase text-[#F5F7FA]">
+                        {isUnknown
+                          ? "UNABLE TO ASSESS"
+                          : engineState.cue.severity === "warn"
+                            ? "POSTURE FIX"
+                            : "POSTURE OK"}
+                      </p>
+                      <p className="text-[14px] font-medium text-[#F5F7FA]">
+                        {resolvedCue.displayText}
+                      </p>
+                      {!resolvedCue.hasReviewedTranslation && !isUnknown ? (
+                        <p className="text-[11px] text-[#A7B0BE]">
+                          No reviewed translation for this language — showing English text (audio muted).
+                        </p>
+                      ) : !getLanguageOption(userLanguage).bulbulSupported ? (
+                        <p className="text-[11px] text-[#A7B0BE]">
+                          {getReviewedSafetyCopy(userLanguage).textOnlyTts}
+                        </p>
+                      ) : null}
+                    </div>
+                    {canSpeak || (getLanguageOption(userLanguage).bulbulSupported && resolvedCue.hasReviewedTranslation) ? (
+                      <button
+                        type="button"
+                        onClick={() => setVoiceCoach((v) => !v)}
+                        className={`shrink-0 rounded-[10px] border px-2.5 py-2 text-[12px] font-semibold min-h-[40px] ${
+                          voiceCoach
+                            ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
+                            : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+                        }`}
+                      >
+                        {voiceCoach ? "Voice ON" : "Voice OFF"}
+                      </button>
+                    ) : (
+                      <span className="shrink-0 rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-2.5 py-2 text-[12px] font-semibold text-[#A7B0BE]">
+                        Text only
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {selectedEntry.isWeighted ? (
+                <label className="block space-y-1">
+                  <span className="text-[12px] text-[#A7B0BE]">
+                    Weight (kg) — required for {selectedEntry.name}
                   </span>
-                )}
-              </div>
+                  <input
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    placeholder="Enter weight in kg (e.g. 12.5)"
+                    value={manualWeight}
+                    onChange={(e) => setManualWeight(e.target.value)}
+                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                  />
+                </label>
+              ) : null}
 
               {engineState.warning ? (
                 <Alert variant="warning">{engineState.warning}</Alert>

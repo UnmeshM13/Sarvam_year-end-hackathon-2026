@@ -88,4 +88,19 @@ describe("Unified camera pose engine", () => {
     expect(s.count).toBe(0);
     expect(s.warning).toMatch(/Manual logging only/i);
   });
+
+  it("Bug 3: shows Unable to assess (unknown severity), never Posture OK, when no person or joints are visible", () => {
+    const initial = createEngineState(SQUAT_CONFIG);
+    expect(initial.visible).toBe(false);
+    expect(initial.cue.severity).toBe("unknown");
+    expect(initial.cue.message).toMatch(/Unable to assess/i);
+
+    const noPerson = processFrame(initial, SQUAT_CONFIG, null);
+    expect(noPerson.visible).toBe(false);
+    expect(noPerson.cue.severity).toBe("unknown");
+
+    const hiddenJoints = processFrame(initial, SQUAT_CONFIG, makeBlankPose(0.1));
+    expect(hiddenJoints.visible).toBe(false);
+    expect(hiddenJoints.cue.severity).toBe("unknown");
+  });
 });

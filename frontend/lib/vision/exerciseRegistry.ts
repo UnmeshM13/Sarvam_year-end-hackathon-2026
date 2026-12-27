@@ -6,15 +6,11 @@ export interface ExerciseTrackingEntry {
   name: string;
   movement: string;
   trackingMode: TrackingMode;
+  isWeighted: boolean;
   manualReason?: string;
 }
 
-/**
- * Explicit tracking mode for EVERY one of the 38 exercises in backend/data/exercises.json.
- * Exercises whose primary joints are frequently occluded by benches/machines/floors
- * are honestly marked `manual_only` instead of faking rep counts.
- */
-export const EXERCISE_TRACKING_LIST: ExerciseTrackingEntry[] = [
+const RAW_EXERCISE_TRACKING_LIST: Array<Omit<ExerciseTrackingEntry, "isWeighted"> & { isWeighted?: boolean }> = [
   // Batch (a): squat & lunge
   { slug: "bodyweight-squat", name: "Bodyweight Squat", movement: "squat", trackingMode: "auto_count" },
   { slug: "goblet-squat", name: "Goblet Squat", movement: "squat", trackingMode: "auto_count" },
@@ -117,6 +113,63 @@ export const EXERCISE_TRACKING_LIST: ExerciseTrackingEntry[] = [
     manualReason: "Alternating floor arm/leg moves frequently self-occlude.",
   },
 ];
+
+const BODYWEIGHT_ONLY_SLUGS = new Set([
+  "bodyweight-squat",
+  "reverse-lunge",
+  "push-up",
+  "incline-push-up",
+  "pike-push-up",
+  "inverted-row",
+  "prone-y-t-raise",
+  "pull-up",
+  "bench-dip",
+  "glute-bridge",
+  "calf-raise",
+  "plank",
+  "dead-bug",
+]);
+
+export const EXERCISE_TRACKING_LIST: ExerciseTrackingEntry[] = RAW_EXERCISE_TRACKING_LIST.map(
+  (entry) => ({
+    ...entry,
+    isWeighted: entry.isWeighted ?? !BODYWEIGHT_ONLY_SLUGS.has(entry.slug),
+  })
+);
+
+export function buildCameraSetPayload(params: {
+  entry: ExerciseTrackingEntry;
+  repsOrSeconds: number;
+  weightInput: string;
+}): { ok: true; weightKg: number; reps: number } | { ok: false; error: string } {
+  const { entry, repsOrSeconds, weightInput } = params;
+  const reps = Math.max(0, Math.round(repsOrSeconds));
+  if (reps < 1) {
+    return {
+      ok: false,
+      error:
+        entry.trackingMode === "timed_hold"
+          ? "Hold for at least 1 second before saving."
+          : "Complete or add at least 1 rep before saving.",
+    };
+  }
+
+  if (entry.isWeighted) {
+    const trimmed = String(weightInput ?? "").trim();
+    const parsedWeight = Number(trimmed);
+    if (!trimmed || !Number.isFinite(parsedWeight) || parsedWeight <= 0) {
+      return {
+        ok: false,
+        error: `Enter the weight in kg for ${entry.name} before saving.`,
+      };
+    }
+    return { ok: true, weightKg: parsedWeight, reps };
+  }
+
+  const optionalWeight = Number(String(weightInput ?? "").trim());
+  const weightKg = Number.isFinite(optionalWeight) && optionalWeight > 0 ? optionalWeight : 0;
+  return { ok: true, weightKg, reps };
+}
 
 export const EXERCISE_TRACKING_MAP: Record<string, ExerciseTrackingEntry> = Object.fromEntries(
   EXERCISE_TRACKING_LIST.map((entry) => [entry.slug, entry])

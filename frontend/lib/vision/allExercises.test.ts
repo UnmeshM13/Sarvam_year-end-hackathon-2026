@@ -5,6 +5,7 @@ import { createEngineState, processFrame } from "./engine";
 import {
   EXERCISE_TRACKING_LIST,
   EXERCISE_TRACKING_MAP,
+  buildCameraSetPayload,
   resolveMovementConfig,
 } from "./exerciseRegistry";
 import { suggestMovementFromPose } from "./autoRecognize";
@@ -114,5 +115,38 @@ describe("Phase 3: All 38 exercises & conservative auto-recognition", () => {
     expect(plankSug?.suggestedExerciseId).toBe("plank");
     // Already in core_brace -> returns null (never nag)
     expect(suggestMovementFromPose(horiz, 1, "core_brace")).toBeNull();
+  });
+
+  it("Bug 1: weighted camera-tracked sets require weight > 0 and never default to 0 kg", () => {
+    const goblet = EXERCISE_TRACKING_MAP["goblet-squat"];
+    expect(goblet.isWeighted).toBe(true);
+    expect(goblet.trackingMode).toBe("auto_count");
+
+    const missingWeight = buildCameraSetPayload({
+      entry: goblet,
+      repsOrSeconds: 10,
+      weightInput: "",
+    });
+    expect(missingWeight.ok).toBe(false);
+
+    const zeroWeight = buildCameraSetPayload({
+      entry: goblet,
+      repsOrSeconds: 10,
+      weightInput: "0",
+    });
+    expect(zeroWeight.ok).toBe(false);
+
+    const validWeighted = buildCameraSetPayload({
+      entry: goblet,
+      repsOrSeconds: 10,
+      weightInput: "16",
+    });
+    expect(validWeighted).toEqual({ ok: true, weightKg: 16, reps: 10 });
+
+    const bwSquat = EXERCISE_TRACKING_MAP["bodyweight-squat"];
+    expect(bwSquat.isWeighted).toBe(false);
+    expect(
+      buildCameraSetPayload({ entry: bwSquat, repsOrSeconds: 12, weightInput: "" })
+    ).toEqual({ ok: true, weightKg: 0, reps: 12 });
   });
 });

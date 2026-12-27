@@ -21,8 +21,24 @@ export function createEngineState(config: MovementConfig): RepEngineState {
     torsoAngle: null,
     visible: false,
     warning: config.cameraTip || config.cues.missingBody,
-    cue: config.cues.good,
+    cue: {
+      id: "unable_to_assess",
+      severity: "unknown",
+      message: "Unable to assess — start camera and step into frame.",
+      hinglish: "Posture check nahi ho pa raha — camera chalu karke frame mein aao.",
+      highlightJoints: [],
+    },
     lastTimestampMs: null,
+  };
+}
+
+function makeUnableCue(message: string): PoseCue {
+  return {
+    id: "unable_to_assess",
+    severity: "unknown",
+    message,
+    hinglish: "Posture check nahi ho pa raha — camera ke saamne aao.",
+    highlightJoints: [],
   };
 }
 
@@ -43,11 +59,13 @@ export function processFrame(
   const alpha = options.smoothingAlpha ?? config.smoothingAlpha;
 
   if (!landmarks) {
+    const msg = "No person detected. Make sure you're facing the camera with good lighting.";
     return {
       ...prev,
       visible: false,
       lastTimestampMs: timestampMs,
-      warning: "No person detected. Make sure you're facing the camera with good lighting.",
+      warning: msg,
+      cue: makeUnableCue(msg),
     };
   }
 
@@ -57,15 +75,18 @@ export function processFrame(
       visible: false,
       lastTimestampMs: timestampMs,
       warning: config.cues.missingBody,
+      cue: makeUnableCue(config.cues.missingBody),
     };
   }
 
   if (config.mode === "manual_only") {
+    const msg = "Manual logging only — this exercise cannot be reliably tracked by one camera.";
     return {
       ...prev,
       visible: false,
       lastTimestampMs: timestampMs,
-      warning: "Manual logging only — this exercise cannot be reliably tracked by one camera.",
+      warning: msg,
+      cue: makeUnableCue(msg),
     };
   }
 
@@ -82,6 +103,7 @@ export function processFrame(
       visible: false,
       lastTimestampMs: timestampMs,
       warning: config.cues.lowLight,
+      cue: makeUnableCue(config.cues.lowLight),
     };
   }
 
