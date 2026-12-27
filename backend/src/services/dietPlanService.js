@@ -38,11 +38,32 @@ function resolveLocalPricesObj(raw) {
   return {};
 }
 
-function computeTargetProteinG(bodyWeightKg) {
+const GOAL_PROTEIN_FACTORS = {
+  fat_loss: 2.0,
+  recomposition: 1.8,
+  muscle: 1.6,
+  strength: 1.2,
+  fitness: 1.2,
+  general: 1.2,
+};
+
+const GOAL_LABELS = {
+  fat_loss: "Lose fat",
+  recomposition: "Recomposition",
+  muscle: "Gain muscle",
+  strength: "Strength",
+  fitness: "Stamina",
+  general: "General",
+};
+
+function getProteinFactorForGoal(goal) {
+  return GOAL_PROTEIN_FACTORS[goal] ?? 1.2;
+}
+
+function computeTargetProteinG(bodyWeightKg, goal = "general") {
+  const factor = getProteinFactorForGoal(goal);
   if (typeof bodyWeightKg === "number" && Number.isFinite(bodyWeightKg) && bodyWeightKg >= 35) {
-    // Evidence-based moderate active adult target (~1.2 g/kg), safely clamped 45-150 g/day
-    const raw = Math.round(bodyWeightKg * 1.2);
-    return Math.max(45, Math.min(150, raw));
+    return Math.max(45, Math.round(bodyWeightKg * factor));
   }
   return 60;
 }
@@ -50,6 +71,7 @@ function computeTargetProteinG(bodyWeightKg) {
 function computeBudgetDietPlan({
   monthlyBudgetInr,
   city = "",
+  goal = "general",
   dietPref = "any",
   allergies = [],
   bodyWeightKg = null,
@@ -77,7 +99,13 @@ function computeBudgetDietPlan({
 
   const priceMap = resolveLocalPricesObj(localFoodPrices);
   const dailyBudgetInr = round1(monthlyBudgetInr / 30);
-  const targetProteinG = computeTargetProteinG(bodyWeightKg);
+  const proteinFactorGPerKg = getProteinFactorForGoal(goal);
+  const goalLabel = GOAL_LABELS[goal] || "General";
+  const targetProteinG = computeTargetProteinG(bodyWeightKg, goal);
+  const proteinFormulaText =
+    typeof bodyWeightKg === "number" && Number.isFinite(bodyWeightKg) && bodyWeightKg >= 35
+      ? `${bodyWeightKg} kg × ${proteinFactorGPerKg.toFixed(1)} g/kg (${goalLabel}) = ${targetProteinG} g/day (app default; ISSN exercising range: 1.4–2.0 g/kg).`
+      : `Default ${targetProteinG} g/day (enter body weight for weight × ${proteinFactorGPerKg.toFixed(1)} g/kg under ${goalLabel}; ISSN range: 1.4–2.0 g/kg).`;
 
   // Filter foods by diet preference and allergies
   const eligible = INDIAN_PROTEIN_FOODS.filter((food) => {
@@ -183,6 +211,10 @@ function computeBudgetDietPlan({
     professionalMessage: null,
     plan: {
       city: String(city || "").trim(),
+      goal,
+      goalLabel,
+      proteinFactorGPerKg,
+      proteinFormulaText,
       dietPref,
       allergies: cleanAllergies,
       bodyWeightKg: bodyWeightKg ?? null,
@@ -303,6 +335,9 @@ async function explainBudgetDietPlan(plan, language = "en", { chatFn = chatCompl
 }
 
 module.exports = {
+  GOAL_PROTEIN_FACTORS,
+  getProteinFactorForGoal,
+  computeTargetProteinG,
   computeBudgetDietPlan,
   buildTemplateDietExplanation,
   validateDietExplanation,

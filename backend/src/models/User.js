@@ -12,7 +12,7 @@ const profileSchema = new mongoose.Schema(
     },
     goal: {
       type: String,
-      enum: ["strength", "muscle", "fat_loss", "fitness", "general"],
+      enum: ["fat_loss", "recomposition", "muscle", "strength", "fitness", "general"],
       default: "general",
     },
     language: {

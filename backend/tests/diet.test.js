@@ -7,6 +7,7 @@ const { loadConfig, setConfigForTests } = require("../src/config/env");
 const { createApp } = require("../src/app");
 const User = require("../src/models/User");
 const {
+  computeTargetProteinG,
   computeBudgetDietPlan,
   validateDietExplanation,
 } = require("../src/services/dietPlanService");
@@ -32,6 +33,27 @@ function makeValidEnv() {
     NODE_ENV: "test",
   };
 }
+
+test("Phase 1 Goal-Based Protein: each goal factor, uncapped >150g target, formula & ISSN citation", () => {
+  assert.equal(computeTargetProteinG(90, "fat_loss"), 180); // 90 * 2.0 (not capped at 150)
+  assert.equal(computeTargetProteinG(80, "recomposition"), 144); // 80 * 1.8
+  assert.equal(computeTargetProteinG(75, "muscle"), 120); // 75 * 1.6
+  assert.equal(computeTargetProteinG(70, "strength"), 84); // 70 * 1.2
+  assert.equal(computeTargetProteinG(70, "fitness"), 84); // 70 * 1.2
+  assert.equal(computeTargetProteinG(70, "general"), 84); // 70 * 1.2
+
+  const planRes = computeBudgetDietPlan({
+    monthlyBudgetInr: 6000,
+    goal: "fat_loss",
+    dietPref: "non_veg",
+    bodyWeightKg: 90,
+  });
+  assert.equal(planRes.plan.targetProteinG, 180);
+  assert.equal(planRes.plan.proteinFactorGPerKg, 2.0);
+  assert.ok(planRes.plan.proteinFormulaText.includes("90 kg × 2.0 g/kg"));
+  assert.ok(planRes.plan.proteinFormulaText.includes("1.4–2.0 g/kg"));
+  assert.ok(planRes.sources.some((s) => s.id === "issn-protein-2017"));
+});
 
 test("Phase 2 Diet: computation, local price override, allergies, hideCalories, medical gate, and shortfall", () => {
   // 1. Sufficient budget with local price override

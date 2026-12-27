@@ -11,6 +11,12 @@ const NUTRITION_SOURCES = [
     url: "https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI07052024P.pdf",
     note: "Balanced meal guidance and avoiding crash or single-food diets.",
   },
+  {
+    id: "issn-protein-2017",
+    title: "ISSN Position Stand: Protein and Exercise (2017)",
+    url: "https://jissn.biomedcentral.com/articles/10.1186/s12970-017-0177-8",
+    note: "General exercising range: 1.4–2.0 g protein/kg/day. Per-goal factors (2.0 / 1.8 / 1.6 / 1.2) are Gym Buddy app defaults.",
+  },
 ];
 
 const PRICE_ESTIMATE_DATE = "2026-12";

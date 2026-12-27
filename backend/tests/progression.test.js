@@ -388,8 +388,8 @@ test("Progression API: auth required, owner isolation, plan integration & RPE/RI
       _id: new mongoose.Types.ObjectId(),
       userId: userAId,
       status: "done",
-      completedAt: new Date(Date.now() - 2 * 86400000),
-      createdAt: new Date(Date.now() - 2 * 86400000),
+      completedAt: new Date(Date.now() - 12 * 3600000),
+      createdAt: new Date(Date.now() - 12 * 3600000),
       plan: { exercises: [{ exerciseId: "goblet-squat", repRange: { min: 10, max: 12 } }] },
     };
     workouts.push(w1, w2);

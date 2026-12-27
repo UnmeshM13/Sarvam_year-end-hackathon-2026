@@ -20,6 +20,9 @@ const updatePricesSchema = z.object({
 const dietPlanRequestSchema = z.object({
   monthlyBudgetInr: z.number().min(300).max(100000),
   city: z.string().trim().max(80).optional().default(""),
+  goal: z
+    .enum(["fat_loss", "recomposition", "muscle", "strength", "fitness", "general"])
+    .optional(),
   dietPref: z.enum(["veg", "eggetarian", "non_veg", "vegan", "any"]).optional(),
   allergies: z.array(z.string().trim().toLowerCase().max(30)).max(15).optional().default([]),
   bodyWeightKg: z.number().min(35).max(200).nullable().optional(),
@@ -52,6 +55,7 @@ async function getDietFoods(req, res, next) {
       sources: NUTRITION_SOURCES,
       localFoodPrices,
       dietPlanPrefs: user.profile?.dietPlanPrefs || {},
+      goal: user.profile?.goal || "general",
       dietPref: user.profile?.dietPref || "any",
       hideCalories: Boolean(user.profile?.hideCalories),
       isAdult: Boolean(user.profile?.isAdult),
@@ -117,9 +121,11 @@ async function generateBudgetDietPlan(req, res, next) {
     }
 
     const data = parsed.data;
+    const goal = data.goal || user.profile?.goal || "general";
     const dietPref = data.dietPref || user.profile?.dietPref || "any";
 
     // Save user's own diet prefs (private to this user)
+    user.profile.goal = goal;
     user.profile.dietPref = dietPref;
     user.profile.dietPlanPrefs = {
       monthlyBudgetInr: data.monthlyBudgetInr,
@@ -132,6 +138,7 @@ async function generateBudgetDietPlan(req, res, next) {
     const result = computeBudgetDietPlan({
       monthlyBudgetInr: data.monthlyBudgetInr,
       city: data.city,
+      goal,
       dietPref,
       allergies: data.allergies,
       bodyWeightKg: data.bodyWeightKg ?? null,

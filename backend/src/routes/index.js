@@ -99,6 +99,7 @@ router.post(
 router.get("/workouts/active", requireAuth, requireRole("user", "admin"), workoutController.getActiveWorkout);
 router.get("/workouts", requireAuth, requireRole("user", "admin"), workoutController.listWorkouts);
 router.post("/workouts", requireAuth, requireRole("user", "admin"), workoutController.createWorkout);
+router.post("/workouts/manual", requireAuth, requireRole("user", "admin"), workoutController.addManualWorkout);
 router.get("/workouts/:id", requireAuth, requireRole("user", "admin"), workoutController.getWorkoutById);
 router.patch("/workouts/:id", requireAuth, requireRole("user", "admin"), workoutController.updateWorkout);
 router.post("/workouts/:id/sets", requireAuth, requireRole("user", "admin"), workoutController.addSetLog);
@@ -110,6 +111,7 @@ router.post("/workouts/:id/swaps", requireAuth, requireRole("user", "admin"), pl
 router.get("/progression", requireAuth, requireRole("user", "admin"), progressionController.getUserProgression);
 router.get("/progression/:exerciseId", requireAuth, requireRole("user", "admin"), progressionController.getExerciseProgression);
 router.get("/consistency", requireAuth, requireRole("user", "admin"), consistencyController.getConsistency);
+router.get("/consistency/calendar", requireAuth, requireRole("user", "admin"), consistencyController.getCalendar);
 
 // Budget diet plan (adults only, user-private local prices)
 router.get("/diet/foods", requireAuth, requireRole("user", "admin"), dietController.getDietFoods);

@@ -32,7 +32,7 @@ function isValidTimeZone(tz) {
 const profileUpdateSchema = z.object({
   isAdult: z.boolean().optional(),
   mode: z.enum(["gym", "home"]).optional(),
-  goal: z.enum(["strength", "muscle", "fat_loss", "fitness", "general"]).optional(),
+  goal: z.enum(["fat_loss", "recomposition", "muscle", "strength", "fitness", "general"]).optional(),
   language: z.enum(ALL_PROFILE_LANGUAGE_CODES).optional(),
   dietPref: z.enum(["veg", "non_veg", "eggetarian", "vegan", "any"]).optional(),
   equipment: z

@@ -1,8 +1,10 @@
 const { z } = require("zod");
 const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
+const User = require("../models/User");
 const { checkSafety } = require("../safety/rules");
 const { computeAndAttachWorkoutProgress } = require("../services/progressNoteService");
+const { getLocalDateParts, getEditWindowStatus } = require("../services/consistencyService");
 
 const createWorkoutSchema = z.object({
   minutesAvailable: z.number().int().min(1).max(180),
@@ -34,6 +36,9 @@ const logSetSchema = z
     restSecondsActual: z.number().min(0).max(3600).optional(),
     clientEventId: z.string().trim().min(4).max(120),
     note: z.string().max(400).optional(),
+    addedManually: z.boolean().optional(),
+    isOfflineSync: z.boolean().optional(),
+    loggedAt: z.string().datetime().optional(),
   })
   .refine((d) => d.reps !== undefined || d.durationSeconds !== undefined, {
     message: "Either reps or durationSeconds is required",
@@ -256,6 +261,23 @@ async function addSetLog(req, res, next) {
       return res.status(404).json({ error: "Workout not found" });
     }
 
+    // Server-clock edit window check (11:59 pm next day in user's timezone, or 48h offline sync)
+    const user = await User.findById(req.user.id).lean();
+    const timezone = user?.profile?.timezone || "Asia/Kolkata";
+    const workoutDateKey =
+      workout.dateKey ||
+      getLocalDateParts(workout.completedAt || workout.createdAt || new Date(), timezone).dateKey;
+    const win = getEditWindowStatus({
+      dateKey: workoutDateKey,
+      timezone,
+      now: new Date(),
+      isOfflineSync: Boolean(parsed.data.isOfflineSync),
+      loggedAt: parsed.data.loggedAt || null,
+    });
+    if (!win.allowed) {
+      return res.status(win.reason === "future_date" ? 400 : 403).json({ error: win.message });
+    }
+
     if (parsed.data.note) {
       const safety = checkSafety(parsed.data.note);
       if (safety.severity === "stop") {
@@ -289,7 +311,13 @@ async function addSetLog(req, res, next) {
       rir: parsed.data.rir,
       restSecondsActual: parsed.data.restSecondsActual,
       clientEventId: parsed.data.clientEventId,
+      addedManually: Boolean(parsed.data.addedManually),
     });
+
+    if (workout.status === "done") {
+      await computeAndAttachWorkoutProgress(workout, req.user.id);
+      await workout.save();
+    }
 
     return res.status(201).json({ set: setLog, duplicate: false });
   } catch (err) {
@@ -320,6 +348,23 @@ async function updateSetLog(req, res, next) {
         error: "Invalid set update",
         details: parsed.error.issues.map((i) => i.message),
       });
+    }
+
+    const existingWorkout = await Workout.findOne({ _id: req.params.id, userId: req.user.id });
+    if (!existingWorkout) {
+      return res.status(404).json({ error: "Workout not found" });
+    }
+    const user = await User.findById(req.user.id).lean();
+    const timezone = user?.profile?.timezone || "Asia/Kolkata";
+    const workoutDateKey =
+      existingWorkout.dateKey ||
+      getLocalDateParts(
+        existingWorkout.completedAt || existingWorkout.createdAt || new Date(),
+        timezone
+      ).dateKey;
+    const win = getEditWindowStatus({ dateKey: workoutDateKey, timezone, now: new Date() });
+    if (!win.allowed) {
+      return res.status(win.reason === "future_date" ? 400 : 403).json({ error: win.message });
     }
 
     const update = {};
@@ -365,6 +410,23 @@ async function updateSetLog(req, res, next) {
 
 async function deleteSetLog(req, res, next) {
   try {
+    const existingWorkout = await Workout.findOne({ _id: req.params.id, userId: req.user.id });
+    if (!existingWorkout) {
+      return res.status(404).json({ error: "Workout not found" });
+    }
+    const user = await User.findById(req.user.id).lean();
+    const timezone = user?.profile?.timezone || "Asia/Kolkata";
+    const workoutDateKey =
+      existingWorkout.dateKey ||
+      getLocalDateParts(
+        existingWorkout.completedAt || existingWorkout.createdAt || new Date(),
+        timezone
+      ).dateKey;
+    const win = getEditWindowStatus({ dateKey: workoutDateKey, timezone, now: new Date() });
+    if (!win.allowed) {
+      return res.status(win.reason === "future_date" ? 400 : 403).json({ error: win.message });
+    }
+
     const deleted = await SetLog.findOneAndDelete({
       _id: req.params.setId,
       workoutId: req.params.id,
@@ -390,6 +452,94 @@ async function deleteSetLog(req, res, next) {
   }
 }
 
+const manualWorkoutSchema = z
+  .object({
+    dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+    mode: z.enum(["gym", "home"]).optional().default("gym"),
+    minutesAvailable: z.number().int().min(5).max(180).optional().default(20),
+    exerciseId: z.string().trim().min(1).max(80),
+    weightKg: z.number().min(0).max(1000).default(0),
+    reps: z.number().int().min(1).max(500).optional(),
+    durationSeconds: z.number().int().min(1).max(3600).optional(),
+    clientEventId: z.string().trim().min(4).max(120),
+  })
+  .refine((d) => d.reps !== undefined || d.durationSeconds !== undefined, {
+    message: "Either reps or durationSeconds is required",
+  });
+
+async function addManualWorkout(req, res, next) {
+  try {
+    const parsed = manualWorkoutSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: "Invalid manual workout input",
+        details: parsed.error.issues.map((i) => i.message),
+      });
+    }
+
+    const user = await User.findById(req.user.id).lean();
+    if (!user) return res.status(404).json({ error: "Account not found" });
+
+    const timezone = user.profile?.timezone || "Asia/Kolkata";
+    const win = getEditWindowStatus({
+      dateKey: parsed.data.dateKey,
+      timezone,
+      now: new Date(),
+    });
+    if (!win.allowed) {
+      return res.status(win.reason === "future_date" ? 400 : 403).json({ error: win.message });
+    }
+
+    // Duplicate prevention via clientEventId
+    const dupSet = await SetLog.findOne({
+      userId: req.user.id,
+      clientEventId: parsed.data.clientEventId,
+    }).lean();
+    if (dupSet) {
+      return res.status(200).json({ duplicate: true, set: dupSet });
+    }
+
+    const completedAt = new Date(`${parsed.data.dateKey}T12:00:00Z`);
+    const workout = await Workout.create({
+      userId: req.user.id,
+      mode: parsed.data.mode,
+      minutesAvailable: parsed.data.minutesAvailable,
+      status: "done",
+      dateKey: parsed.data.dateKey,
+      completedAt,
+      addedManually: true,
+      plan: {
+        mode: parsed.data.mode,
+        title: `${parsed.data.mode === "home" ? "Home" : "Gym"} Manual Entry`,
+        exercises: [{ exerciseId: parsed.data.exerciseId, name: parsed.data.exerciseId, sets: 1 }],
+      },
+    });
+
+    const setLog = await SetLog.create({
+      userId: req.user.id,
+      workoutId: workout._id,
+      exerciseId: parsed.data.exerciseId,
+      setNo: 1,
+      weightKg: parsed.data.weightKg,
+      reps: parsed.data.reps,
+      durationSeconds: parsed.data.durationSeconds,
+      clientEventId: parsed.data.clientEventId,
+      addedManually: true,
+    });
+
+    await computeAndAttachWorkoutProgress(workout, req.user.id);
+    await workout.save();
+
+    return res.status(201).json({
+      workout,
+      set: setLog,
+      duplicate: false,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   getActiveWorkout,
   listWorkouts,
@@ -399,4 +549,5 @@ module.exports = {
   addSetLog,
   updateSetLog,
   deleteSetLog,
+  addManualWorkout,
 };

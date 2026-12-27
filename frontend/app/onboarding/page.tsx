@@ -180,11 +180,12 @@ export default function OnboardingPage() {
                 onChange={(e) => setGoal(e.target.value)}
                 className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
               >
-                <option value="general">General Fitness</option>
-                <option value="strength">Build Strength</option>
-                <option value="muscle">Build Muscle</option>
-                <option value="fat_loss">Get Leaner</option>
-                <option value="fitness">Stamina & Energy</option>
+                <option value="fat_loss">Lose fat</option>
+                <option value="recomposition">Recomposition</option>
+                <option value="muscle">Gain muscle</option>
+                <option value="strength">Strength</option>
+                <option value="fitness">Stamina</option>
+                <option value="general">General</option>
               </select>
             </label>
 

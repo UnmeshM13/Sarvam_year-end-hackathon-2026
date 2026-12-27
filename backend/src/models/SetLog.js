@@ -59,6 +59,10 @@ const setLogSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    addedManually: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

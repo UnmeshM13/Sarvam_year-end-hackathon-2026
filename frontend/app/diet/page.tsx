@@ -46,6 +46,10 @@ interface DietPlanResponse {
   professionalMessage: string | null;
   plan: {
     city: string;
+    goal: string;
+    goalLabel: string;
+    proteinFactorGPerKg: number;
+    proteinFormulaText: string;
     dietPref: string;
     monthlyBudgetInr: number;
     dailyBudgetInr: number;
@@ -81,6 +85,7 @@ export default function DietPage() {
 
   const [monthlyBudgetInr, setMonthlyBudgetInr] = useState("3000");
   const [city, setCity] = useState("");
+  const [goal, setGoal] = useState("general");
   const [dietPref, setDietPref] = useState("veg");
   const [allergies, setAllergies] = useState<string[]>([]);
   const [bodyWeightKg, setBodyWeightKg] = useState("");
@@ -102,6 +107,7 @@ export default function DietPage() {
         allergies?: string[];
         bodyWeightKg?: number | null;
       };
+      goal?: string;
       dietPref?: string;
       hideCalories?: boolean;
       isAdult?: boolean;
@@ -111,6 +117,7 @@ export default function DietPage() {
         setSources(res.sources || []);
         setIsAdult(Boolean(res.isAdult));
         setHideCalories(Boolean(res.hideCalories));
+        if (res.goal) setGoal(res.goal);
         if (res.dietPref && res.dietPref !== "any") setDietPref(res.dietPref);
         if (res.dietPlanPrefs?.monthlyBudgetInr) {
           setMonthlyBudgetInr(String(res.dietPlanPrefs.monthlyBudgetInr));
@@ -194,6 +201,7 @@ export default function DietPage() {
         body: JSON.stringify({
           monthlyBudgetInr: budgetNum,
           city: city.trim(),
+          goal,
           dietPref,
           allergies,
           bodyWeightKg: weightNum,
@@ -286,19 +294,37 @@ export default function DietPage() {
             </label>
           </div>
 
-          <label className="block space-y-1.5">
-            <span className="text-[14px] text-[#A7B0BE]">Diet preference</span>
-            <select
-              value={dietPref}
-              onChange={(e) => setDietPref(e.target.value)}
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
-            >
-              <option value="veg">Vegetarian</option>
-              <option value="eggetarian">Eggetarian</option>
-              <option value="non_veg">Non-Vegetarian</option>
-              <option value="vegan">Vegan</option>
-            </select>
-          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5">
+              <span className="text-[14px] text-[#A7B0BE]">Goal</span>
+              <select
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+              >
+                <option value="fat_loss">Lose fat (2.0 g/kg)</option>
+                <option value="recomposition">Recomposition (1.8 g/kg)</option>
+                <option value="muscle">Gain muscle (1.6 g/kg)</option>
+                <option value="strength">Strength (1.2 g/kg)</option>
+                <option value="fitness">Stamina (1.2 g/kg)</option>
+                <option value="general">General (1.2 g/kg)</option>
+              </select>
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className="text-[14px] text-[#A7B0BE]">Diet preference</span>
+              <select
+                value={dietPref}
+                onChange={(e) => setDietPref(e.target.value)}
+                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+              >
+                <option value="veg">Vegetarian</option>
+                <option value="eggetarian">Eggetarian</option>
+                <option value="non_veg">Non-Vegetarian</option>
+                <option value="vegan">Vegan</option>
+              </select>
+            </label>
+          </div>
 
           <div className="space-y-1.5">
             <span className="text-[14px] text-[#A7B0BE]">Allergies (exclude)</span>
@@ -399,6 +425,10 @@ export default function DietPage() {
             <Alert variant={result.plan.targetMet ? "success" : "warning"}>
               {result.plan.honestStatusMessage}
             </Alert>
+
+            <p className="text-[13px] text-[#A7B0BE] rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-3 py-2">
+              <strong className="text-[#F5F7FA]">Protein formula:</strong> {result.plan.proteinFormulaText}
+            </p>
 
             <div className="grid grid-cols-2 gap-2 text-center">
               <div className="rounded-[12px] bg-[#0F1115] border border-[#2C323D] p-3">

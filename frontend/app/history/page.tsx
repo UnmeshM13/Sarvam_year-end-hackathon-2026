@@ -21,10 +21,45 @@ import { useLanguage } from "@/components/LanguageProvider";
 import {
   apiFetch,
   ApiError,
+  type CalendarDayEntry,
+  type CalendarMonthResponse,
   type ConsistencySummary,
   type ProgressionResponse,
   type WorkoutRecord,
 } from "@/lib/api";
+
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+function DayRingIcon({ state }: { state: CalendarDayEntry["state"] }) {
+  if (state === "done") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#B8F34A]" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="3.2" />
+        <path d="M8.5 12.2l2.3 2.3 4.7-4.8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (state === "partly_done") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#F5C542]" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="#2C323D" strokeWidth="3.2" />
+        <path d="M12 4a8 8 0 0 1 0 16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (state === "missed") {
+    return (
+      <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#8A94A6]" aria-hidden="true">
+        <line x1="7" y1="12" x2="17" y2="12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return <span className="h-5 w-5 inline-block" aria-hidden="true" />;
+}
 
 export default function HistoryPage() {
   const router = useRouter();
@@ -32,18 +67,55 @@ export default function HistoryPage() {
   const [workouts, setWorkouts] = useState<WorkoutRecord[]>([]);
   const [progression, setProgression] = useState<ProgressionResponse | null>(null);
   const [consistency, setConsistency] = useState<ConsistencySummary | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [calendar, setCalendar] = useState<CalendarMonthResponse | null>(null);
+  const [selectedDay, setSelectedDay] = useState<CalendarDayEntry | null>(null);
   const [selectedExId, setSelectedExId] = useState<string>("");
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
+  const [manualExId, setManualExId] = useState("push-up");
+  const [manualWeight, setManualWeight] = useState("0");
+  const [manualReps, setManualReps] = useState("10");
+  const [manualDuration, setManualDuration] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  async function refreshAllHistory(targetMonth = calendarMonth) {
+    const [wRes, pRes, cRes, calRes] = await Promise.all([
+      apiFetch<{ workouts: WorkoutRecord[] }>("/api/workouts"),
+      apiFetch<ProgressionResponse>("/api/progression").catch(() => null),
+      apiFetch<ConsistencySummary>("/api/consistency").catch(() => null),
+      apiFetch<CalendarMonthResponse>(`/api/consistency/calendar?month=${targetMonth}`).catch(() => null),
+    ]);
+    setWorkouts(wRes.workouts || []);
+    if (pRes) {
+      setProgression(pRes);
+      if (!selectedExId && pRes.exercises.length > 0) {
+        setSelectedExId(pRes.exercises[0].exerciseId);
+      }
+    }
+    if (cRes) setConsistency(cRes);
+    if (calRes) {
+      setCalendar(calRes);
+      if (selectedDay) {
+        const refreshedDay = calRes.days.find((d) => d.dateKey === selectedDay.dateKey) || null;
+        setSelectedDay(refreshedDay);
+      }
+    }
+  }
 
   useEffect(() => {
     Promise.all([
       apiFetch<{ workouts: WorkoutRecord[] }>("/api/workouts"),
       apiFetch<ProgressionResponse>("/api/progression").catch(() => null),
       apiFetch<ConsistencySummary>("/api/consistency").catch(() => null),
+      apiFetch<CalendarMonthResponse>(`/api/consistency/calendar?month=${calendarMonth}`).catch(() => null),
     ])
-      .then(([wRes, pRes, cRes]) => {
+      .then(([wRes, pRes, cRes, calRes]) => {
         setWorkouts(wRes.workouts || []);
         if (pRes) {
           setProgression(pRes);
@@ -52,6 +124,7 @@ export default function HistoryPage() {
           }
         }
         if (cRes) setConsistency(cRes);
+        if (calRes) setCalendar(calRes);
         setLoading(false);
       })
       .catch((err) => {
@@ -123,6 +196,268 @@ export default function HistoryPage() {
         <Alert variant="success" title="Comeback mode active">
           It has been {progression.daysSinceLastWorkout} days since your last finished workout. Your next plan will ease in with fewer sets and ~10% lighter weights.
         </Alert>
+      ) : null}
+
+      {calendar ? (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="secondary"
+              aria-label="Previous month"
+              className="min-h-[40px] px-3 py-1.5 text-[13px]"
+              onClick={async () => {
+                const nextM = shiftMonth(calendar.month, -1);
+                setCalendarMonth(nextM);
+                setSelectedDay(null);
+                const nextCal = await apiFetch<CalendarMonthResponse>(
+                  `/api/consistency/calendar?month=${nextM}`
+                ).catch(() => null);
+                if (nextCal) setCalendar(nextCal);
+              }}
+            >
+              Prev
+            </Button>
+            <p className="text-[15px] font-semibold">
+              {new Date(`${calendar.month}-01T12:00:00Z`).toLocaleDateString("en-IN", {
+                month: "long",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+            </p>
+            <Button
+              variant="secondary"
+              aria-label="Next month"
+              className="min-h-[40px] px-3 py-1.5 text-[13px]"
+              onClick={async () => {
+                const nextM = shiftMonth(calendar.month, 1);
+                setCalendarMonth(nextM);
+                setSelectedDay(null);
+                const nextCal = await apiFetch<CalendarMonthResponse>(
+                  `/api/consistency/calendar?month=${nextM}`
+                ).catch(() => null);
+                if (nextCal) setCalendar(nextCal);
+              }}
+            >
+              Next
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-[#A7B0BE]">
+            <span>Mon</span>
+            <span>Tue</span>
+            <span>Wed</span>
+            <span>Thu</span>
+            <span>Fri</span>
+            <span>Sat</span>
+            <span>Sun</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1">
+            {Array.from({ length: calendar.leadingEmptyDays }).map((_, idx) => (
+              <div key={`empty-${idx}`} className="min-h-[52px]" />
+            ))}
+            {calendar.days.map((day) => {
+              const isSelected = selectedDay?.dateKey === day.dateKey;
+              const stateText =
+                day.state === "done"
+                  ? "Done"
+                  : day.state === "partly_done"
+                    ? "Partly done"
+                    : day.state === "missed"
+                      ? "Missed"
+                      : "Rest";
+              return (
+                <button
+                  key={day.dateKey}
+                  type="button"
+                  onClick={() => setSelectedDay(day)}
+                  aria-pressed={isSelected}
+                  aria-label={`${day.dateKey}: ${stateText}`}
+                  className={`min-h-[52px] rounded-[10px] border p-1 flex flex-col items-center justify-between text-[12px] ${
+                    isSelected
+                      ? "border-[#B8F34A] bg-[#192413]"
+                      : "border-[#2C323D] bg-[#0F1115]"
+                  }`}
+                >
+                  <span className="font-semibold text-[#F5F7FA]">{day.dayOfMonth}</span>
+                  <DayRingIcon state={day.state} />
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#A7B0BE] pt-1">
+            <span className="inline-flex items-center gap-1">
+              <DayRingIcon state="done" /> Done
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <DayRingIcon state="partly_done" /> Partly done
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <DayRingIcon state="missed" /> Missed
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-3 w-3 rounded border border-[#2C323D]" /> Rest
+            </span>
+          </div>
+
+          {selectedDay ? (
+            <div className="rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 space-y-2">
+              <p className="text-[14px] font-semibold">
+                {selectedDay.dateKey} ·{" "}
+                {selectedDay.state === "done"
+                  ? "Done"
+                  : selectedDay.state === "partly_done"
+                    ? "Partly done"
+                    : selectedDay.state === "missed"
+                      ? "Missed planned workout"
+                      : "Rest day"}
+              </p>
+              {selectedDay.lockMessage ? (
+                <p className="text-[12px] text-[#A7B0BE]">{selectedDay.lockMessage}</p>
+              ) : null}
+              {manualError ? <Alert variant="danger">{manualError}</Alert> : null}
+              {selectedDay.workouts.length === 0 ? (
+                <p className="text-[13px] text-[#A7B0BE]">No workouts logged on this day.</p>
+              ) : (
+                selectedDay.workouts.map((dw) => (
+                  <div key={dw._id} className="space-y-1.5 border-t border-[#2C323D] pt-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-semibold text-[#B8F34A]">
+                        {dw.title} ({dw.mode === "home" ? "Home" : "Gym"} · {dw.status})
+                      </p>
+                      {dw.addedManually ? (
+                        <span className="rounded bg-[#2C323D] px-2 py-0.5 text-[10px] font-semibold text-[#F5F7FA]">
+                          added manually
+                        </span>
+                      ) : null}
+                    </div>
+                    {dw.progressNote?.text ? (
+                      <p className="text-[13px] text-[#F5F7FA]">{dw.progressNote.text}</p>
+                    ) : null}
+                    {dw.sets.length > 0 ? (
+                      <ul className="space-y-1 text-[12px] text-[#A7B0BE]">
+                        {dw.sets.map((s, idx) => (
+                          <li key={s.clientEventId || idx} className="flex items-center justify-between gap-2">
+                            <span>
+                              {s.exerciseId} · Set {s.setNo}:{" "}
+                              {s.weightKg > 0 ? `${s.weightKg} kg` : "BW"}{" "}
+                              {s.durationSeconds !== undefined
+                                ? `· ${s.durationSeconds}s hold`
+                                : `× ${s.reps ?? 0} reps`}
+                              {s.addedManually ? " (added manually)" : ""}
+                            </span>
+                            {selectedDay.editable && s._id ? (
+                              <button
+                                type="button"
+                                className="text-[#FF6B6B] underline text-[11px] px-1"
+                                onClick={async () => {
+                                  setManualError(null);
+                                  try {
+                                    await apiFetch(`/api/workouts/${dw._id}/sets/${s._id}`, {
+                                      method: "DELETE",
+                                    });
+                                    await refreshAllHistory(calendar.month);
+                                  } catch (err) {
+                                    setManualError(
+                                      err instanceof ApiError ? err.message : "Could not delete set."
+                                    );
+                                  }
+                                }}
+                              >
+                                Delete
+                              </button>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[12px] text-[#A7B0BE]">No sets recorded.</p>
+                    )}
+                  </div>
+                ))
+              )}
+
+              {selectedDay.editable ? (
+                <div className="border-t border-[#2C323D] pt-2 space-y-2">
+                  <p className="text-[12px] font-semibold text-[#F5F7FA]">
+                    Add manual entry (counts toward streak)
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      aria-label="Exercise slug"
+                      value={manualExId}
+                      onChange={(e) => setManualExId(e.target.value)}
+                      placeholder="e.g. push-up, plank"
+                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      aria-label="Weight kg"
+                      value={manualWeight}
+                      onChange={(e) => setManualWeight(e.target.value)}
+                      placeholder="Weight kg"
+                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      aria-label="Reps"
+                      value={manualReps}
+                      onChange={(e) => setManualReps(e.target.value)}
+                      placeholder="Reps (or blank if hold)"
+                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      aria-label="Hold seconds"
+                      value={manualDuration}
+                      onChange={(e) => setManualDuration(e.target.value)}
+                      placeholder="Hold sec (optional)"
+                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                    />
+                  </div>
+                  <Button
+                    fullWidth
+                    variant="secondary"
+                    disabled={manualBusy}
+                    onClick={async () => {
+                      setManualError(null);
+                      setManualBusy(true);
+                      try {
+                        const dur = manualDuration.trim() ? Number(manualDuration) : undefined;
+                        const repsVal = dur ? undefined : Math.max(1, Number(manualReps) || 1);
+                        await apiFetch("/api/workouts/manual", {
+                          method: "POST",
+                          body: JSON.stringify({
+                            dateKey: selectedDay.dateKey,
+                            exerciseId: manualExId.trim() || "push-up",
+                            weightKg: Math.max(0, Number(manualWeight) || 0),
+                            ...(dur !== undefined ? { durationSeconds: dur } : { reps: repsVal }),
+                            clientEventId: `manual-${selectedDay.dateKey}-${Date.now()}`,
+                          }),
+                        });
+                        await refreshAllHistory(calendar.month);
+                      } catch (err) {
+                        setManualError(
+                          err instanceof ApiError ? err.message : "Could not add manual entry."
+                        );
+                      } finally {
+                        setManualBusy(false);
+                      }
+                    }}
+                  >
+                    {manualBusy ? "Saving..." : "Add manual workout"}
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </Card>
       ) : null}
 
       {loading ? (

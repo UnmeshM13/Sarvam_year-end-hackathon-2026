@@ -52,6 +52,14 @@ const workoutSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    dateKey: {
+      type: String,
+      default: null,
+    },
+    addedManually: {
+      type: Boolean,
+      default: false,
+    },
     stoppedReason: {
       type: String,
       default: null,

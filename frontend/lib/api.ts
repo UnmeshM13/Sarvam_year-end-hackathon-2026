@@ -1,7 +1,7 @@
 export interface UserProfile {
   isAdult: boolean;
   mode?: "gym" | "home";
-  goal: "strength" | "muscle" | "fat_loss" | "fitness" | "general";
+  goal: "fat_loss" | "recomposition" | "muscle" | "strength" | "fitness" | "general";
   language: string;
   dietPref: "veg" | "non_veg" | "eggetarian" | "vegan" | "any";
   equipment: string[];
@@ -34,6 +34,39 @@ export interface ConsistencySummary {
     headline: string | null;
     message: string | null;
   };
+}
+
+export interface CalendarDayWorkout {
+  _id: string;
+  title: string;
+  mode: "gym" | "home";
+  status: string;
+  minutesAvailable: number;
+  addedManually?: boolean;
+  progressNote?: WorkoutProgressNote | null;
+  progressStats?: WorkoutProgressStats | null;
+  sets: SetLogItem[];
+}
+
+export interface CalendarDayEntry {
+  dateKey: string;
+  dayOfMonth: number;
+  weekday: string;
+  isPlanned: boolean;
+  state: "done" | "partly_done" | "missed" | "rest";
+  editable?: boolean;
+  deadlineText?: string;
+  lockMessage?: string;
+  workouts: CalendarDayWorkout[];
+}
+
+export interface CalendarMonthResponse {
+  month: string;
+  timezone: string;
+  signupDateKey: string;
+  todayKey: string;
+  leadingEmptyDays: number;
+  days: CalendarDayEntry[];
 }
 
 export interface UserData {
@@ -141,6 +174,7 @@ export interface SetLogItem {
   rpe?: number;
   rir?: number;
   clientEventId: string;
+  addedManually?: boolean;
   createdAt?: string;
 }
 
@@ -189,6 +223,7 @@ export interface WorkoutRecord {
   restEndsAt?: string | null;
   completedAt?: string | null;
   stoppedReason?: string | null;
+  addedManually?: boolean;
   equipmentUnavailable?: { equipment: string; expiresAt: string }[];
   sets?: SetLogItem[];
   progressStats?: WorkoutProgressStats | null;
