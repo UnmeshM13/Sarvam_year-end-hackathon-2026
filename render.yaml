@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: gym-buddy-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: SARVAM_BASE_URL
+        value: https://api.sarvam.ai
+      - key: SARVAM_STT_MODEL
+        value: saaras:v4
+      - key: SARVAM_CHAT_MODEL
+        value: sarvam-105b
+      - key: SARVAM_INTENT_MODEL
+        value: sarvam-105b-conversations
+      - key: SARVAM_DECISION_MODEL
+        value: sarvam-prism
+      - key: SARVAM_TTS_MODEL
+        value: bulbul:v4-flash
+      - key: SARVAM_TTS_VOICE
+        value: simran_en_customer
+      - key: SARVAM_TTS_CLIP_MODEL
+        value: bulbul:v4-pro
+      - key: SARVAM_TTS_CLIP_VOICE
+        value: aparna_en_companion
+      - key: SARVAM_VISION_MODEL
+        value: gemma4
