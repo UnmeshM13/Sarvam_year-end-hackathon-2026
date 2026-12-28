@@ -2,6 +2,9 @@ const crypto = require("crypto");
 const { getLocalDateParts, addDaysToDateKey } = require("./consistencyService");
 const { checkSafety } = require("../safety/rules");
 
+const OUTBOUND_CALLS_COMING_SOON = true;
+const COMING_SOON_MESSAGE = "Phone call reminders: coming soon in a paid plan.";
+
 const OPT_OUT_PATTERN =
   /\b(stop calling|don't call|do not call|opt out|unsubscribe|turn off calls|disable calls|band karo|call mat karo)\b/i;
 
@@ -54,8 +57,22 @@ function getVoiceAgentAccessStatus(env = process.env) {
   const outbound = getOutboundConfig(env);
   const allowlist = getAllowlist(env);
 
+  if (OUTBOUND_CALLS_COMING_SOON) {
+    return {
+      available: false,
+      comingSoon: true,
+      provider: "Sarvam Voice Agents (Samvaad)",
+      pricingNote: "Pay-as-you-go ₹3.50/min + telephony (~₹0.20/30s pulse), 60s billing pulses.",
+      reason: COMING_SOON_MESSAGE,
+      missingEnvVars: outbound.missing,
+      allowlistCount: allowlist.length,
+      allowlist,
+    };
+  }
+
   return {
     available: outbound.configured,
+    comingSoon: false,
     provider: "Sarvam Voice Agents (Samvaad)",
     pricingNote: "Pay-as-you-go ₹3.50/min + telephony (~₹0.20/30s pulse), 60s billing pulses.",
     reason: outbound.configured
@@ -161,6 +178,9 @@ function canPlaceMissedWorkoutCall({
   now = new Date(),
   voiceAgentStatus = getVoiceAgentAccessStatus(),
 }) {
+  if (OUTBOUND_CALLS_COMING_SOON) {
+    return { eligible: false, reason: "calls_coming_soon" };
+  }
   const callSettings = user?.profile?.callSettings || {};
   if (!callSettings.voiceCallsEnabled) {
     return { eligible: false, reason: "opt_in_off" };
@@ -316,6 +336,8 @@ function processVoiceCallTranscript(transcript) {
 }
 
 module.exports = {
+  OUTBOUND_CALLS_COMING_SOON,
+  COMING_SOON_MESSAGE,
   getAllowlist,
   getOutboundConfig,
   getVoiceAgentAccessStatus,

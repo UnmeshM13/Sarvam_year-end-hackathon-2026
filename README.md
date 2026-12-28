@@ -102,6 +102,7 @@ cd frontend; npx vitest run; npx next build
 ## Limitations & Untested Items
 
 - **Live deployment verification:** Local `main` must be pushed and deployed to Render/Vercel before the live URLs can be end-to-end verified (the older Render health probe timed out during a 10s check).
+- **Missed-workout phone calls:** **Planned / coming soon in a paid plan (not working).** Outbound call code is kept in place behind a disabled flag (`OUTBOUND_CALLS_COMING_SOON`); in-app missed-workout reminders are active and used for all users (including anyone who previously opted into calls).
 - **Live Sarvam API calls:** Automated tests run with mocked/local endpoints; live browser mic recording (`saaras:v4`), live audio playback (`bulbul:v4`), and live `sarvam-prism` (`/v2/systemone`) responses were not executed in automated tests.
 - **Rep counting accuracy:** MediaPipe pose tracking is implemented for `auto_count`, `timed_hold`, and `manual_only` across 38 exercises, but has **not** yet been benchmarked on recorded videos of 3 people (target: within 1 in 20 reps).
 - **Physical mobile HTTPS QA:** Touch flow, mic permissions, and camera framing on physical Android/iOS devices over HTTPS were not tested in this environment.

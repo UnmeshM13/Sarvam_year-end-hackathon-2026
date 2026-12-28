@@ -27,15 +27,6 @@ export default function SettingsPage() {
   const [preferredTime, setPreferredTime] = useState("18:00");
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [inAppRemindersEnabled, setInAppRemindersEnabled] = useState(true);
-  const [voiceCallsEnabled, setVoiceCallsEnabled] = useState(false);
-  const [phoneInput, setPhoneInput] = useState("");
-  const [phoneVerified, setPhoneVerified] = useState(false);
-  const [otpInput, setOtpInput] = useState("");
-  const [otpRequested, setOtpRequested] = useState(false);
-  const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
-  const [voiceAgentNote, setVoiceAgentNote] = useState<string | null>(null);
-  const [voicePricingNote, setVoicePricingNote] = useState<string | null>(null);
-  const [callBusy, setCallBusy] = useState(false);
   const [physioConsent, setPhysioConsent] = useState(false);
   const [physioBusy, setPhysioBusy] = useState(false);
   const [physioNote, setPhysioNote] = useState<string | null>(null);
@@ -72,21 +63,12 @@ export default function SettingsPage() {
           setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata");
         }
         apiFetch<{
-          voiceAgentStatus: { available: boolean; reason: string; pricingNote: string };
           callSettings: {
             inAppRemindersEnabled: boolean;
-            voiceCallsEnabled: boolean;
-            phoneNumber: string | null;
-            phoneVerified: boolean;
           };
         }>("/api/reminders")
           .then((r) => {
             setInAppRemindersEnabled(r.callSettings.inAppRemindersEnabled);
-            setVoiceCallsEnabled(r.callSettings.voiceCallsEnabled);
-            setPhoneInput(r.callSettings.phoneNumber || "");
-            setPhoneVerified(r.callSettings.phoneVerified);
-            setVoiceAgentNote(r.voiceAgentStatus.reason);
-            setVoicePricingNote(r.voiceAgentStatus.pricingNote);
           })
           .catch(() => {});
         apiFetch<{ restrictions: { id: string; area: string | null; movementToAvoid: string }[] }>(
@@ -438,18 +420,10 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="space-y-3">
-        <p className="text-[16px] font-semibold">Missed-workout reminders &amp; calls</p>
-        {voiceAgentNote ? (
-          <Alert variant="info">
-            <p>{voiceAgentNote}</p>
-            {voicePricingNote ? (
-              <p className="mt-1 text-[12px] opacity-80">{voicePricingNote}</p>
-            ) : null}
-          </Alert>
-        ) : null}
+        <p className="text-[16px] font-semibold">Missed-workout reminders</p>
 
         <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3">
-          <span className="text-[14px]">In-app missed-workout reminders (fallback)</span>
+          <span className="text-[14px]">In-app missed-workout reminders</span>
           <input
             type="checkbox"
             checked={inAppRemindersEnabled}
@@ -465,132 +439,25 @@ export default function SettingsPage() {
           />
         </label>
 
-        <div className="space-y-2 rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3">
-          <p className="text-[13px] font-semibold">
-            Phone verification {phoneVerified ? "(Verified)" : "(Allowlisted test numbers only)"}
-          </p>
-          <p className="text-[11px] text-[#A7B0BE]">
-            SMS OTP is not enabled. Allowlisted test numbers verify using the server&apos;s configured 6-digit code.
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="tel"
-              placeholder="+919876543210"
-              value={phoneInput}
-              onChange={(e) => setPhoneInput(e.target.value)}
-              className="flex-1 min-h-[44px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-3 text-[15px]"
-            />
-            <Button
-              variant="secondary"
-              disabled={callBusy}
-              onClick={async () => {
-                setError(null);
-                setCallBusy(true);
-                try {
-                  const res = await apiFetch<{ demoOtp?: string; note?: string }>(
-                    "/api/reminders/phone/request-otp",
-                    {
-                      method: "POST",
-                      body: JSON.stringify({ phoneNumber: phoneInput.trim() }),
-                    }
-                  );
-                  setOtpRequested(true);
-                  setPhoneVerified(false);
-                  setVoiceCallsEnabled(false);
-                  setDemoOtpHint(res.demoOtp ? `Code: ${res.demoOtp}` : res.note || null);
-                } catch (err) {
-                  setError(err instanceof ApiError ? err.message : "Could not request code.");
-                } finally {
-                  setCallBusy(false);
-                }
-              }}
-            >
-              Send code
-            </Button>
-          </div>
-          {demoOtpHint ? <p className="text-[12px] text-[#B8F34A]">{demoOtpHint}</p> : null}
-          {otpRequested && !phoneVerified ? (
-            <div className="flex gap-2 pt-1">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                placeholder="6-digit code"
-                value={otpInput}
-                onChange={(e) => setOtpInput(e.target.value)}
-                className="flex-1 min-h-[44px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-3 text-[15px]"
-              />
-              <Button
-                disabled={callBusy}
-                onClick={async () => {
-                  setError(null);
-                  setCallBusy(true);
-                  try {
-                    await apiFetch("/api/reminders/phone/verify-otp", {
-                      method: "POST",
-                      body: JSON.stringify({ code: otpInput.trim() }),
-                    });
-                    setPhoneVerified(true);
-                    setOtpRequested(false);
-                    setDemoOtpHint(null);
-                    setMessage("Phone number verified.");
-                  } catch (err) {
-                    setError(err instanceof ApiError ? err.message : "Invalid code.");
-                  } finally {
-                    setCallBusy(false);
-                  }
-                }}
-              >
-                Verify
-              </Button>
-            </div>
-          ) : null}
-        </div>
-
-        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3">
+        <div
+          aria-disabled="true"
+          className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115]/60 px-3 py-2 opacity-50 pointer-events-none select-none cursor-not-allowed"
+        >
           <div>
-            <span className="block text-[14px]">Opt in to missed-workout voice calls</span>
-            <span className="block text-[11px] text-[#A7B0BE]">
-              Off by default · 9am–8pm only · max 1/day, 2/week · allowlisted test numbers only
+            <span className="block text-[14px] text-[#A7B0BE]">
+              Phone call reminders: coming soon in a paid plan.
             </span>
           </div>
           <input
             type="checkbox"
-            checked={voiceCallsEnabled}
-            disabled={!phoneVerified || callBusy}
-            onChange={async (e) => {
-              const next = e.target.checked;
-              setError(null);
-              try {
-                await apiFetch("/api/reminders/settings", {
-                  method: "PUT",
-                  body: JSON.stringify({ voiceCallsEnabled: next }),
-                });
-                setVoiceCallsEnabled(next);
-              } catch (err) {
-                setError(err instanceof ApiError ? err.message : "Could not update call opt-in.");
-              }
-            }}
-            className="h-5 w-5 accent-[#B8F34A]"
+            checked={false}
+            disabled
+            tabIndex={-1}
+            readOnly
+            aria-disabled="true"
+            className="h-5 w-5"
           />
-        </label>
-
-        {voiceCallsEnabled ? (
-          <Button
-            fullWidth
-            variant="danger"
-            onClick={async () => {
-              await apiFetch("/api/reminders/settings", {
-                method: "PUT",
-                body: JSON.stringify({ voiceCallsEnabled: false }),
-              }).catch(() => {});
-              setVoiceCallsEnabled(false);
-              setMessage("Missed-workout voice calls turned off.");
-            }}
-          >
-            Turn off calls immediately
-          </Button>
-        ) : null}
+        </div>
       </Card>
 
       <Card className="space-y-3">

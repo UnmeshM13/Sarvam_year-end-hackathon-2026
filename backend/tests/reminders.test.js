@@ -111,34 +111,11 @@ test("Quiet hours (9am-8pm), allowlist, daily/weekly caps, opt-out, no_transcrip
 
   assert.equal(
     canPlaceMissedWorkoutCall({ user: baseUser, recentLogs: [], missedCheck, now: okTime, voiceAgentStatus: agentReady }).eligible,
-    true
+    false
   );
   assert.equal(
-    canPlaceMissedWorkoutCall({ user: baseUser, recentLogs: [], missedCheck, now: okTime, voiceAgentStatus: { available: true, allowlist: ["+910000000000"] } }).reason,
-    "not_in_hackathon_allowlist"
-  );
-  assert.equal(
-    canPlaceMissedWorkoutCall({
-      user: baseUser,
-      recentLogs: [{ channel: "voice_call", status: "called", localDateKey: "2026-12-25", missedDateKey: "2026-12-24" }],
-      missedCheck,
-      now: okTime,
-      voiceAgentStatus: agentReady,
-    }).reason,
-    "already_called_for_missed_date"
-  );
-  assert.equal(
-    canPlaceMissedWorkoutCall({
-      user: baseUser,
-      recentLogs: [
-        { channel: "voice_call", status: "called", localDateKey: "2026-12-21", missedDateKey: "2026-12-20" },
-        { channel: "voice_call", status: "called", localDateKey: "2026-12-23", missedDateKey: "2026-12-22" },
-      ],
-      missedCheck,
-      now: okTime,
-      voiceAgentStatus: agentReady,
-    }).reason,
-    "weekly_limit_reached"
+    canPlaceMissedWorkoutCall({ user: baseUser, recentLogs: [], missedCheck, now: okTime, voiceAgentStatus: agentReady }).reason,
+    "calls_coming_soon"
   );
 
   // Extract transcript from Sarvam interaction_transcript array
@@ -156,25 +133,13 @@ test("Quiet hours (9am-8pm), allowlist, daily/weekly caps, opt-out, no_transcrip
   assert.equal(processVoiceCallTranscript("I have chest pain today").safety.severity, "stop");
 });
 
-test("Existing in-app reminder does NOT block eligible call, and inApp=false does NOT block opted-in calls", async () => {
+test("Coming soon: outbound calls are NEVER placed even with all env vars, and opted-in users receive in-app reminders", async () => {
   const savedEnv = { ...process.env };
   Object.assign(process.env, FULL_OUTBOUND_ENV);
 
   const orig = { workoutFind: Workout.find, remFind: ReminderLog.find, remCreate: ReminderLog.create };
-  const logs = [
-    {
-      _id: "log-existing-inapp",
-      userId: "u1",
-      missedDateKey: "2026-12-24",
-      localDateKey: "2026-12-25",
-      channel: "in_app",
-      status: "pending",
-      message: "Earlier in-app reminder",
-    },
-  ];
+  const logs = [];
   let fetchCalls = 0;
-  let capturedHeaders = null;
-  let capturedUrl = null;
 
   Workout.find = () => ({ sort() { return this; }, limit() { return this; }, lean: () => Promise.resolve([]) });
   ReminderLog.find = () => ({ sort() { return this; }, limit() { return this; }, lean: () => Promise.resolve([...logs]) });
@@ -191,8 +156,8 @@ test("Existing in-app reminder does NOT block eligible call, and inApp=false doe
       preferredTime: "18:00",
       timezone: "Asia/Kolkata",
       callSettings: {
-        inAppRemindersEnabled: false, // turned off!
-        voiceCallsEnabled: true,
+        inAppRemindersEnabled: false, // previously turned off in-app in favor of calls
+        voiceCallsEnabled: true, // previously opted in to calls
         phoneVerified: true,
         phoneNumber: "+919876543210",
       },
@@ -201,25 +166,22 @@ test("Existing in-app reminder does NOT block eligible call, and inApp=false doe
 
   try {
     const now = new Date("2026-12-25T13:00:00Z"); // Fri 18:30 IST
-    const fakeFetch = async (url, opts) => {
+    const fakeFetch = async () => {
       fetchCalls += 1;
-      capturedUrl = url;
-      capturedHeaders = opts.headers;
-      return { ok: true, status: 200, json: async () => ({ attempt_id: "att-999" }) };
+      return { ok: true, status: 200, json: async () => ({ attempt_id: "should-not-happen" }) };
     };
 
-    await evaluateUserReminders(user, now, { fetchFn: fakeFetch });
-    assert.equal(fetchCalls, 1);
-    assert.equal(capturedUrl, "https://apps.sarvam.ai/api/outbounds/v1/orgs/org-123/workspaces/ws-456/outbounds");
-    assert.equal(capturedHeaders["X-API-Key"], "ws-secret-key");
-    const callLog = logs.find((l) => l.channel === "voice_call");
-    assert.ok(callLog);
-    assert.equal(callLog.sarvamCallId, "att-999");
+    const result = await evaluateUserReminders(user, now, { fetchFn: fakeFetch });
+    assert.equal(fetchCalls, 0);
+    assert.equal(result.voiceAgentStatus.available, false);
+    assert.equal(result.voiceAgentStatus.comingSoon, true);
+    assert.equal(result.voiceAgentStatus.reason, "Phone call reminders: coming soon in a paid plan.");
+    assert.equal(logs.filter((l) => l.channel === "voice_call").length, 0);
+    assert.equal(logs.filter((l) => l.channel === "in_app").length, 1);
 
-    // Re-running does NOT place a duplicate call or duplicate in-app reminder
+    // Re-running does NOT create a duplicate in-app reminder
     await evaluateUserReminders(user, now, { fetchFn: fakeFetch });
-    assert.equal(fetchCalls, 1);
-    assert.equal(logs.filter((l) => l.channel === "voice_call").length, 1);
+    assert.equal(fetchCalls, 0);
     assert.equal(logs.filter((l) => l.channel === "in_app").length, 1);
   } finally {
     Object.assign(Workout, { find: orig.workoutFind });
@@ -320,7 +282,7 @@ test("Reminders API: sweep requires secret, CALL_DEMO_OTP never leaked, webhook 
     });
     assert.equal(sweepOk.status, 200);
 
-    // 2. Allowlisted phone uses CALL_DEMO_OTP without returning it to browser
+    // 2. OTP request and call opt-in return coming soon (503 / 403)
     const reg = await reqJson("/api/auth/register", {
       method: "POST",
       body: { email: "rem2@example.com", password: "Password123!" },
@@ -333,23 +295,25 @@ test("Reminders API: sweep requires secret, CALL_DEMO_OTP never leaked, webhook 
       cookie,
       body: { phoneNumber: "+919876543210" },
     });
-    assert.equal(otpReq.status, 200);
-    assert.equal(otpReq.json.delivery, "allowlist_configured_code");
-    assert.equal(otpReq.json.demoOtp, undefined);
+    assert.equal(otpReq.status, 503);
+    assert.equal(otpReq.json.error, "Phone call reminders: coming soon in a paid plan.");
 
-    const otpVerify = await reqJson("/api/reminders/phone/verify-otp", {
-      method: "POST",
-      cookie,
-      body: { code: "654321" },
-    });
-    assert.equal(otpVerify.status, 200);
-    assert.equal(otpVerify.json.phoneVerified, true);
-
-    await reqJson("/api/reminders/settings", {
+    const optInRes = await reqJson("/api/reminders/settings", {
       method: "PUT",
       cookie,
       body: { voiceCallsEnabled: true },
     });
+    assert.equal(optInRes.status, 403);
+    assert.equal(optInRes.json.error, "Phone call reminders: coming soon in a paid plan.");
+
+    // In-app reminders toggle still works
+    const inAppToggle = await reqJson("/api/reminders/settings", {
+      method: "PUT",
+      cookie,
+      body: { inAppRemindersEnabled: false },
+    });
+    assert.equal(inAppToggle.status, 200);
+    assert.equal(inAppToggle.json.callSettings.inAppRemindersEnabled, false);
 
     // 3. Seed call log with sarvamCallId for webhook lookup (no login cookie on webhook!)
     logs.push({

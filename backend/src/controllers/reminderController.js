@@ -4,6 +4,8 @@ const User = require("../models/User");
 const Workout = require("../models/Workout");
 const ReminderLog = require("../models/ReminderLog");
 const {
+  OUTBOUND_CALLS_COMING_SOON,
+  COMING_SOON_MESSAGE,
   getAllowlist,
   getOutboundConfig,
   getVoiceAgentAccessStatus,
@@ -72,7 +74,10 @@ async function evaluateUserReminders(user, now = new Date(), { fetchFn = fetch }
   });
 
   const voiceAgentStatus = getVoiceAgentAccessStatus();
-  const inAppEnabled = user.profile?.callSettings?.inAppRemindersEnabled !== false;
+  const inAppSetting = user.profile?.callSettings?.inAppRemindersEnabled !== false;
+  // Users who previously opted into calls automatically receive in-app reminders (no DB migration needed).
+  const inAppEnabled =
+    inAppSetting || (OUTBOUND_CALLS_COMING_SOON && Boolean(user.profile?.callSettings?.voiceCallsEnabled));
 
   if (missedCheck.missed) {
     const alreadyRemindedInApp = recentLogs.some(
@@ -186,13 +191,14 @@ async function evaluateUserReminders(user, now = new Date(), { fetchFn = fetch }
   return {
     voiceAgentStatus: {
       available: voiceAgentStatus.available,
+      comingSoon: Boolean(voiceAgentStatus.comingSoon),
       provider: voiceAgentStatus.provider,
       pricingNote: voiceAgentStatus.pricingNote,
       reason: voiceAgentStatus.reason,
       allowlistCount: voiceAgentStatus.allowlistCount,
     },
     callSettings: {
-      inAppRemindersEnabled: inAppEnabled,
+      inAppRemindersEnabled: inAppSetting,
       voiceCallsEnabled: Boolean(user.profile?.callSettings?.voiceCallsEnabled),
       phoneNumber: user.profile?.callSettings?.phoneNumber || null,
       phoneVerified: Boolean(user.profile?.callSettings?.phoneVerified),
@@ -225,10 +231,15 @@ async function updateReminderSettings(req, res, next) {
 
     if (!user.profile.callSettings) user.profile.callSettings = {};
 
-    if (parsed.data.voiceCallsEnabled === true && !user.profile.callSettings.phoneVerified) {
-      return res.status(400).json({
-        error: "Verify your phone number before opting in to missed-workout calls.",
-      });
+    if (parsed.data.voiceCallsEnabled === true) {
+      if (OUTBOUND_CALLS_COMING_SOON) {
+        return res.status(403).json({ error: COMING_SOON_MESSAGE });
+      }
+      if (!user.profile.callSettings.phoneVerified) {
+        return res.status(400).json({
+          error: "Verify your phone number before opting in to missed-workout calls.",
+        });
+      }
     }
 
     if (parsed.data.inAppRemindersEnabled !== undefined) {
@@ -269,6 +280,9 @@ async function dismissReminder(req, res, next) {
 
 async function requestPhoneOtp(req, res, next) {
   try {
+    if (OUTBOUND_CALLS_COMING_SOON) {
+      return res.status(503).json({ error: COMING_SOON_MESSAGE });
+    }
     const parsed = requestOtpSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || "Invalid phone number" });
