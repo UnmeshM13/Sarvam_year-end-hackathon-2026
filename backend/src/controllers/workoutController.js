@@ -2,7 +2,7 @@ const { z } = require("zod");
 const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const User = require("../models/User");
-const { checkSafety } = require("../safety/rules");
+const { evaluateSafetyWithPrism } = require("../safety/evaluate");
 const { computeAndAttachWorkoutProgress } = require("../services/progressNoteService");
 const { getLocalDateParts, getEditWindowStatus } = require("../services/consistencyService");
 
@@ -293,7 +293,7 @@ async function addSetLog(req, res, next) {
     }
 
     if (parsed.data.note) {
-      const safety = checkSafety(parsed.data.note);
+      const safety = await evaluateSafetyWithPrism(parsed.data.note);
       if (safety.severity === "stop") {
         workout.status = "stopped";
         workout.stoppedReason = safety.reason;

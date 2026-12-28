@@ -234,3 +234,44 @@ test("Sarvam Prism: decisionCheck sends Decisions API body and evaluateSafety es
     global.fetch = origFetch;
   }
 });
+
+test("evaluateSafetyWithPrism: handles model stop, logs decision, and falls back on Prism failure", async () => {
+  setConfigForTests(loadConfig(makeValidEnv(), { loadFile: false }));
+  const { evaluateSafetyWithPrism } = require("../src/safety/evaluate");
+  const origFetch = global.fetch;
+  const origLog = console.log;
+  const logged = [];
+  console.log = (...args) => logged.push(args.join(" "));
+
+  try {
+    // 1. Model returns "stop" -> escalates to stop and logs "Prism decision: stop"
+    global.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        answers: { severity: { choice: "stop" } },
+      }),
+    });
+    const stopResult = await evaluateSafetyWithPrism("my jaw feels tight when pushing");
+    assert.equal(stopResult.severity, "stop");
+    assert.equal(stopResult.source, "model");
+    assert.equal(stopResult.matchedRule, "sarvam_decision");
+    assert.ok(logged.includes("Prism decision: stop"));
+    // Never log the user's note
+    assert.equal(logged.some((l) => l.includes("jaw")), false);
+
+    // 2. Prism fails (500 / network error) -> falls back to local deterministic result
+    global.fetch = async () => ({
+      ok: false,
+      status: 500,
+      text: async () => "internal error",
+    });
+    const fallbackResult = await evaluateSafetyWithPrism("slight knee soreness");
+    assert.equal(fallbackResult.severity, "modify");
+    assert.equal(fallbackResult.source, "rules");
+    assert.ok(fallbackResult.affectedAreas.includes("knee"));
+  } finally {
+    global.fetch = origFetch;
+    console.log = origLog;
+  }
+});

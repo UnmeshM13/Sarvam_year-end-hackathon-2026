@@ -5,7 +5,7 @@ const User = require("../models/User");
 const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const Exercise = require("../models/Exercise");
-const { checkSafety } = require("../safety/rules");
+const { evaluateSafetyWithPrism } = require("../safety/evaluate");
 const { buildWorkoutPlan, findSwaps } = require("../planner/planner");
 const { buildProgressionSummary } = require("../progression/engine");
 const { chatCompletion } = require("../services/sarvam/client");
@@ -67,8 +67,8 @@ async function generatePlan(req, res, next) {
       });
     }
 
-    // 1. Offline safety rules run FIRST before anything else.
-    const safety = checkSafety(parsed.data.painNote);
+    // 1. Offline safety rules run FIRST, with optional Prism escalation.
+    const safety = await evaluateSafetyWithPrism(parsed.data.painNote);
     if (safety.severity === "stop") {
       return res.status(200).json({
         safety,
@@ -226,7 +226,7 @@ async function getSwaps(req, res, next) {
       return res.status(400).json({ error: "Invalid swap request" });
     }
 
-    const safety = checkSafety(parsed.data.painNote);
+    const safety = await evaluateSafetyWithPrism(parsed.data.painNote);
     if (safety.severity === "stop") {
       return res.status(200).json({ safety, swaps: [] });
     }
@@ -294,7 +294,7 @@ async function applySwap(req, res, next) {
       });
     }
 
-    const safety = checkSafety(parsed.data.painNote);
+    const safety = await evaluateSafetyWithPrism(parsed.data.painNote);
     if (safety.severity === "stop") {
       workout.status = "stopped";
       workout.stoppedReason = safety.reason;
