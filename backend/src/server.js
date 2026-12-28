@@ -1,6 +1,7 @@
 const { loadConfig } = require("./config/env");
 const { connectDb, disconnectDb } = require("./config/db");
 const { createApp } = require("./app");
+const { startEmptyWorkoutCleanupJob } = require("./services/workoutCleanup");
 
 const SHUTDOWN_TIMEOUT_MS = 10000;
 
@@ -68,6 +69,7 @@ async function start() {
   const config = loadConfig();
 
   await connectDb(config.mongoUri);
+  startEmptyWorkoutCleanupJob();
 
   const app = createApp();
   const listenPort = Number(process.env.PORT) || config.port;

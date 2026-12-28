@@ -1,26 +1,67 @@
+const crypto = require("crypto");
 const { getLocalDateParts, addDaysToDateKey } = require("./consistencyService");
 const { checkSafety } = require("../safety/rules");
 
 const OPT_OUT_PATTERN =
   /\b(stop calling|don't call|do not call|opt out|unsubscribe|turn off calls|disable calls|band karo|call mat karo)\b/i;
 
-function getVoiceAgentAccessStatus(env = process.env) {
-  const agentId = String(env.SARVAM_VOICE_AGENT_ID || "").trim();
-  const apiUrl = String(env.SARVAM_VOICE_AGENT_API_URL || "").trim();
-  const allowlistRaw = String(env.CALL_ALLOWLIST_NUMBERS || "").trim();
-  const allowlist = allowlistRaw
+function getAllowlist(env = process.env) {
+  return String(env.CALL_ALLOWLIST_NUMBERS || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+}
 
-  const configured = Boolean(agentId && apiUrl);
+function getOutboundConfig(env = process.env) {
+  const apiKey = String(env.SARVAM_OUTBOUND_API_KEY || "").trim();
+  const orgId = String(env.SARVAM_OUTBOUND_ORG_ID || "").trim();
+  const workspaceId = String(env.SARVAM_OUTBOUND_WORKSPACE_ID || "").trim();
+  const appId = String(env.SARVAM_OUTBOUND_APP_ID || "").trim();
+  const appVersionRaw = String(env.SARVAM_OUTBOUND_APP_VERSION || "").trim();
+  const appVersion = /^\d+$/.test(appVersionRaw) ? Number(appVersionRaw) : NaN;
+  const connectionId = String(env.SARVAM_OUTBOUND_CONNECTION_ID || "").trim();
+  const agentPhoneNumber = String(env.SARVAM_OUTBOUND_AGENT_PHONE_NUMBER || "").trim();
+  const webhookUrl = String(env.SARVAM_OUTBOUND_WEBHOOK_URL || "").trim() || null;
+
+  const missing = [];
+  if (!apiKey) missing.push("SARVAM_OUTBOUND_API_KEY");
+  if (!orgId) missing.push("SARVAM_OUTBOUND_ORG_ID");
+  if (!workspaceId) missing.push("SARVAM_OUTBOUND_WORKSPACE_ID");
+  if (!appId) missing.push("SARVAM_OUTBOUND_APP_ID");
+  if (!Number.isInteger(appVersion) || appVersion < 1) missing.push("SARVAM_OUTBOUND_APP_VERSION");
+  if (!connectionId) missing.push("SARVAM_OUTBOUND_CONNECTION_ID");
+  if (!agentPhoneNumber) missing.push("SARVAM_OUTBOUND_AGENT_PHONE_NUMBER");
+
   return {
-    available: configured,
+    configured: missing.length === 0,
+    missing,
+    apiKey,
+    orgId,
+    workspaceId,
+    appId,
+    appVersion,
+    connectionId,
+    agentPhoneNumber,
+    webhookUrl,
+    url:
+      orgId && workspaceId
+        ? `https://apps.sarvam.ai/api/outbounds/v1/orgs/${encodeURIComponent(orgId)}/workspaces/${encodeURIComponent(workspaceId)}/outbounds`
+        : null,
+  };
+}
+
+function getVoiceAgentAccessStatus(env = process.env) {
+  const outbound = getOutboundConfig(env);
+  const allowlist = getAllowlist(env);
+
+  return {
+    available: outbound.configured,
     provider: "Sarvam Voice Agents (Samvaad)",
     pricingNote: "Pay-as-you-go ₹3.50/min + telephony (~₹0.20/30s pulse), 60s billing pulses.",
-    reason: configured
+    reason: outbound.configured
       ? "Configured for allowlisted test numbers."
-      : "Sarvam Voice Agent ID / outbound telephony is not provisioned on this account yet. Using in-app reminders as fallback.",
+      : `Sarvam outbound calling is not fully configured (missing: ${outbound.missing.join(", ")}). Using in-app reminders as fallback.`,
+    missingEnvVars: outbound.missing,
     allowlistCount: allowlist.length,
     allowlist,
   };
@@ -78,9 +119,10 @@ function isPhoneAllowlisted(phoneNumber, allowlist = []) {
  */
 function findMostRecentMissedPlannedDay({ profile = {}, workouts = [], now = new Date() }) {
   const timezone = profile.timezone || "Asia/Kolkata";
-  const workoutDays = Array.isArray(profile.workoutDays) && profile.workoutDays.length > 0
-    ? profile.workoutDays
-    : ["mon", "wed", "fri"];
+  const workoutDays =
+    Array.isArray(profile.workoutDays) && profile.workoutDays.length > 0
+      ? profile.workoutDays
+      : ["mon", "wed", "fri"];
   const plannedSet = new Set(workoutDays);
 
   const doneDates = new Set();
@@ -133,6 +175,16 @@ function canPlaceMissedWorkoutCall({
     return { eligible: false, reason: "no_missed_planned_day" };
   }
 
+  const alreadyCalledForDate = recentLogs.some(
+    (l) =>
+      l.channel === "voice_call" &&
+      l.status === "called" &&
+      l.missedDateKey === missedCheck.missedDateKey
+  );
+  if (alreadyCalledForDate) {
+    return { eligible: false, reason: "already_called_for_missed_date" };
+  }
+
   const windowCheck = isWithinCallWindow(
     now,
     user?.profile?.preferredTime,
@@ -166,8 +218,75 @@ function canPlaceMissedWorkoutCall({
   return { eligible: true, reason: "eligible" };
 }
 
+function buildOutboundPayload(user, outboundCfg) {
+  const payload = {
+    app_config: {
+      app_id: outboundCfg.appId,
+      app_version: outboundCfg.appVersion,
+      connection_config: {
+        connection_id: outboundCfg.connectionId,
+        agent_phone_number: outboundCfg.agentPhoneNumber,
+      },
+    },
+    user_config: {
+      user_phone_number: user.profile.callSettings.phoneNumber,
+    },
+  };
+
+  if (outboundCfg.webhookUrl) {
+    payload.webhook_config = {
+      url: outboundCfg.webhookUrl,
+    };
+  }
+
+  return payload;
+}
+
+function extractWebhookTranscript(body) {
+  if (Array.isArray(body?.interaction_transcript)) {
+    const turns = body.interaction_transcript
+      .filter((t) => t && t.role === "user")
+      .map((t) => [t.indic_text, t.en_text].filter(Boolean).join(" ").trim())
+      .filter(Boolean);
+    return turns.join(" ").trim();
+  }
+  if (typeof body?.transcript === "string") {
+    return body.transcript.trim();
+  }
+  return "";
+}
+
+function safeEqualString(a, b) {
+  const bufA = Buffer.from(String(a || ""), "utf8");
+  const bufB = Buffer.from(String(b || ""), "utf8");
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifySarvamWebhookSignature({ secret, timestamp, rawBody, signatureHeader }) {
+  if (!secret || !timestamp || !rawBody || !signatureHeader) return false;
+  const tsNum = Number(timestamp);
+  if (!Number.isFinite(tsNum)) return false;
+  // Reject deliveries older than 5 minutes (replay guard)
+  if (Math.abs(Date.now() / 1000 - tsNum) > 300) return false;
+
+  const prefix = Buffer.from(`${timestamp}.`, "utf8");
+  const payload = Buffer.concat([prefix, Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody))]);
+  const expected = `sha256=${crypto.createHmac("sha256", secret).update(payload).digest("hex")}`;
+  return safeEqualString(expected, signatureHeader);
+}
+
 function processVoiceCallTranscript(transcript) {
   const text = String(transcript || "").trim();
+  if (!text) {
+    return {
+      action: "no_transcript",
+      disableCalls: false,
+      speak: null,
+      message: "Webhook payload contained no user transcript.",
+    };
+  }
+
   if (OPT_OUT_PATTERN.test(text)) {
     return {
       action: "opt_out",
@@ -197,10 +316,16 @@ function processVoiceCallTranscript(transcript) {
 }
 
 module.exports = {
+  getAllowlist,
+  getOutboundConfig,
   getVoiceAgentAccessStatus,
   isWithinCallWindow,
   isPhoneAllowlisted,
   findMostRecentMissedPlannedDay,
   canPlaceMissedWorkoutCall,
+  buildOutboundPayload,
+  extractWebhookTranscript,
+  safeEqualString,
+  verifySarvamWebhookSignature,
   processVoiceCallTranscript,
 };

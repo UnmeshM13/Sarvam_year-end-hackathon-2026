@@ -467,7 +467,10 @@ export default function SettingsPage() {
 
         <div className="space-y-2 rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3">
           <p className="text-[13px] font-semibold">
-            Phone verification {phoneVerified ? "(Verified)" : "(Required for calls)"}
+            Phone verification {phoneVerified ? "(Verified)" : "(Allowlisted test numbers only)"}
+          </p>
+          <p className="text-[11px] text-[#A7B0BE]">
+            SMS OTP is not enabled. Allowlisted test numbers verify using the server&apos;s configured 6-digit code.
           </p>
           <div className="flex gap-2">
             <input

@@ -135,7 +135,7 @@ router.put("/reminders/settings", requireAuth, requireRole("user", "admin"), rem
 router.post("/reminders/:id/dismiss", requireAuth, requireRole("user", "admin"), reminderController.dismissReminder);
 router.post("/reminders/phone/request-otp", requireAuth, requireRole("user", "admin"), authLimiter, reminderController.requestPhoneOtp);
 router.post("/reminders/phone/verify-otp", requireAuth, requireRole("user", "admin"), authLimiter, reminderController.verifyPhoneOtp);
-router.post("/reminders/voice-webhook", requireAuth, requireRole("user", "admin"), reminderController.handleVoiceWebhook);
+router.post("/reminders/voice-webhook", reminderController.handleVoiceWebhook);
 router.post("/internal/reminders/sweep", reminderController.runReminderSweep);
 
 // Dictate: post-workout journal (keeps Saaras for commands)

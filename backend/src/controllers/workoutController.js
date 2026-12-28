@@ -193,15 +193,29 @@ async function updateWorkout(req, res, next) {
     }
 
     if (parsed.data.status !== undefined) {
-      workout.status = parsed.data.status;
       if (parsed.data.status === "done") {
+        const setCount = await SetLog.countDocuments({
+          workoutId: workout._id,
+          userId: req.user.id,
+        });
+        if (setCount === 0) {
+          await Workout.findOneAndDelete({ _id: workout._id, userId: req.user.id });
+          return res.status(200).json({
+            discarded: true,
+            workout: null,
+            message: "Workout not logged because no sets were recorded",
+          });
+        }
+        workout.status = "done";
         workout.completedAt = new Date();
         workout.equipmentUnavailable = [];
         await computeAndAttachWorkoutProgress(workout, req.user.id);
-      }
-      if (parsed.data.status === "stopped") {
-        workout.completedAt = new Date();
-        workout.restEndsAt = null;
+      } else {
+        workout.status = parsed.data.status;
+        if (parsed.data.status === "stopped") {
+          workout.completedAt = new Date();
+          workout.restEndsAt = null;
+        }
       }
     }
     if (parsed.data.currentExerciseId !== undefined) {
@@ -438,6 +452,19 @@ async function deleteSetLog(req, res, next) {
 
     const workout = await Workout.findOne({ _id: req.params.id, userId: req.user.id });
     if (workout && workout.status === "done") {
+      const remainingSets = await SetLog.countDocuments({
+        workoutId: workout._id,
+        userId: req.user.id,
+      });
+      if (remainingSets === 0) {
+        await Workout.findOneAndDelete({ _id: workout._id, userId: req.user.id });
+        return res.status(200).json({
+          ok: true,
+          deletedSetId: String(deleted._id),
+          workoutDeleted: true,
+          workout: undefined,
+        });
+      }
       await computeAndAttachWorkoutProgress(workout, req.user.id);
       await workout.save();
     }
@@ -445,6 +472,7 @@ async function deleteSetLog(req, res, next) {
     return res.status(200).json({
       ok: true,
       deletedSetId: String(deleted._id),
+      workoutDeleted: false,
       workout: workout || undefined,
     });
   } catch (err) {
@@ -515,20 +543,26 @@ async function addManualWorkout(req, res, next) {
       },
     });
 
-    const setLog = await SetLog.create({
-      userId: req.user.id,
-      workoutId: workout._id,
-      exerciseId: parsed.data.exerciseId,
-      setNo: 1,
-      weightKg: parsed.data.weightKg,
-      reps: parsed.data.reps,
-      durationSeconds: parsed.data.durationSeconds,
-      clientEventId: parsed.data.clientEventId,
-      addedManually: true,
-    });
+    let setLog;
+    try {
+      setLog = await SetLog.create({
+        userId: req.user.id,
+        workoutId: workout._id,
+        exerciseId: parsed.data.exerciseId,
+        setNo: 1,
+        weightKg: parsed.data.weightKg,
+        reps: parsed.data.reps,
+        durationSeconds: parsed.data.durationSeconds,
+        clientEventId: parsed.data.clientEventId,
+        addedManually: true,
+      });
 
-    await computeAndAttachWorkoutProgress(workout, req.user.id);
-    await workout.save();
+      await computeAndAttachWorkoutProgress(workout, req.user.id);
+      await workout.save();
+    } catch (setErr) {
+      await Workout.findOneAndDelete({ _id: workout._id, userId: req.user.id }).catch(() => {});
+      throw setErr;
+    }
 
     return res.status(201).json({
       workout,

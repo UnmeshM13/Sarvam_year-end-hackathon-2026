@@ -609,17 +609,32 @@ export default function WorkoutPage() {
   }
 
   async function handleFinishWorkout() {
-    if (!workout) return;
-    try {
-      await apiFetch(`/api/workouts/${workout._id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: "done" }),
-      });
-    } catch {
-      // Ignore network errors cleanly
+    if (!workout || savingSet) return;
+    if (pendingSet) {
+      setNotice("Confirm or cancel your pending set before finishing the workout.");
+      return;
     }
-    saveLocalActiveWorkout(null);
-    router.push("/history");
+    try {
+      const res = await apiFetch<{ discarded?: boolean; message?: string }>(
+        `/api/workouts/${workout._id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ status: "done" }),
+        }
+      );
+      saveLocalActiveWorkout(null);
+      if (res?.discarded) {
+        router.push("/history?notice=empty_discarded");
+        return;
+      }
+      router.push("/history");
+    } catch (err) {
+      setNotice(
+        err instanceof ApiError && err.message
+          ? err.message
+          : "Could not finish workout right now. Please try again."
+      );
+    }
   }
 
   if (safetyStop) {
@@ -1248,8 +1263,8 @@ export default function WorkoutPage() {
         </Button>
       </Card>
 
-      <Button fullWidth variant="secondary" onClick={handleFinishWorkout}>
-        Finish workout
+      <Button fullWidth variant="secondary" disabled={savingSet} onClick={handleFinishWorkout}>
+        {savingSet ? "Waiting for set save..." : "Finish workout"}
       </Button>
 
       <BottomNav />

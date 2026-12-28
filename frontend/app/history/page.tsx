@@ -87,6 +87,16 @@ export default function HistoryPage() {
   const [checkinBusy, setCheckinBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [discardNotice, setDiscardNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("notice") === "empty_discarded") {
+        setDiscardNotice("Workout not logged because no sets were recorded");
+      }
+    }
+  }, []);
 
   async function refreshAllHistory(targetMonth = calendarMonth) {
     const [wRes, pRes, cRes, calRes] = await Promise.all([
@@ -172,6 +182,8 @@ export default function HistoryPage() {
         <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.history.heading}</h1>
       </header>
+
+      {discardNotice ? <Alert variant="info">{discardNotice}</Alert> : null}
 
       {consistency ? (
         <Card className="space-y-1.5">

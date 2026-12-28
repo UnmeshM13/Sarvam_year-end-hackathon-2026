@@ -145,6 +145,7 @@ test("Workout finish, unfinished workout, set deletion updates stats/note, and o
     workoutCreate: Workout.create,
     setLogFind: SetLog.find,
     setLogFindOne: SetLog.findOne,
+    setLogCount: SetLog.countDocuments,
     setLogCreate: SetLog.create,
     setLogFindOneAndDelete: SetLog.findOneAndDelete,
   };
@@ -243,6 +244,12 @@ test("Workout finish, unfinished workout, set deletion updates stats/note, and o
       then: (resolve, reject) => Promise.resolve(found).then(resolve, reject),
     };
   };
+  SetLog.countDocuments = async (q) =>
+    setLogs.filter(
+      (s) =>
+        (!q.workoutId || String(s.workoutId) === String(q.workoutId)) &&
+        (!q.userId || String(s.userId) === String(q.userId))
+    ).length;
   SetLog.create = async (data) => {
     const doc = { _id: new mongoose.Types.ObjectId(), createdAt: new Date(), ...data };
     setLogs.push(doc);
@@ -356,6 +363,7 @@ test("Workout finish, unfinished workout, set deletion updates stats/note, and o
     Object.assign(SetLog, {
       find: orig.setLogFind,
       findOne: orig.setLogFindOne,
+      countDocuments: orig.setLogCount,
       create: orig.setLogCreate,
       findOneAndDelete: orig.setLogFindOneAndDelete,
     });

@@ -38,7 +38,14 @@ function createApp() {
   // Automatically handles OPTIONS preflight requests and keeps CORS headers on error responses.
   app.use(cors(createCorsOptions()));
 
-  app.use(express.json({ limit: "256kb" }));
+  app.use(
+    express.json({
+      limit: "256kb",
+      verify(req, _res, buf) {
+        req.rawBody = buf;
+      },
+    })
+  );
   app.use(cookieParser());
 
   // Defense-in-depth CSRF Origin check for state-changing requests (shares isOriginAllowed).
