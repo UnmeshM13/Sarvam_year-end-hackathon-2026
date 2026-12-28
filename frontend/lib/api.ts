@@ -228,6 +228,12 @@ export interface WorkoutRecord {
   sets?: SetLogItem[];
   progressStats?: WorkoutProgressStats | null;
   progressNote?: WorkoutProgressNote | null;
+  journal?: {
+    text: string;
+    rawTranscript?: string | null;
+    source?: "dictate" | "manual";
+    updatedAt?: string;
+  } | null;
   createdAt: string;
   updatedAt?: string;
 }

@@ -100,6 +100,20 @@ export default function WorkoutPage() {
   const [restEndsAt, setRestEndsAt] = useState<string | null>(null);
   const { language: userLanguage, setLanguage: setGlobalLanguage, copy } = useLanguage();
   const [loading, setLoading] = useState(true);
+  const [demoManifest, setDemoManifest] = useState<Record<string, Record<string, string>>>({});
+  const [journalText, setJournalText] = useState("");
+  const [journalRaw, setJournalRaw] = useState("");
+  const [journalBusy, setJournalBusy] = useState(false);
+  const [journalMsg, setJournalMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/demos/manifest.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data === "object") setDemoManifest(data);
+      })
+      .catch(() => {});
+  }, []);
 
   function restorePosition(w: WorkoutRecord) {
     const list = w.plan?.exercises || [];
@@ -1114,6 +1128,124 @@ export default function WorkoutPage() {
         <p className="text-[14px] font-semibold">Food guidance</p>
         <p className="text-[14px] text-[#A7B0BE]">Pre: {workout.plan.foodGuidance.preWorkout}</p>
         <p className="text-[14px] text-[#A7B0BE]">Post: {workout.plan.foodGuidance.postWorkout}</p>
+      </Card>
+
+      {currentExercise ? (() => {
+        const langKey =
+          userLanguage === "hi" || userLanguage === "hinglish"
+            ? "hi-IN"
+            : userLanguage === "ta"
+              ? "ta-IN"
+              : userLanguage === "bn"
+                ? "bn-IN"
+                : userLanguage === "mr"
+                  ? "mr-IN"
+                  : userLanguage;
+        const videoUrl = demoManifest[currentExercise.exerciseId]?.[langKey];
+        if (!videoUrl) return null;
+        return (
+          <Card className="space-y-2">
+            <p className="text-[14px] font-semibold">Exercise demo ({langKey})</p>
+            <video
+              controls
+              playsInline
+              preload="metadata"
+              src={videoUrl}
+              className="w-full rounded-[12px] border border-[#2C323D] bg-[#0F1115]"
+            />
+          </Card>
+        );
+      })() : null}
+
+      <Card className="space-y-2">
+        <p className="text-[14px] font-semibold">Workout journal (optional)</p>
+        <p className="text-[12px] text-[#A7B0BE]">
+          Speak or type how the workout felt. Edit the cleaned text before saving. Safety checks run on both raw and edited text.
+        </p>
+        {journalMsg ? <Alert variant="info">{journalMsg}</Alert> : null}
+        <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-3 text-[13px] font-medium text-[#B8F34A]">
+          {journalBusy ? "Dictating..." : "Upload / Record Journal Audio (Dictate)"}
+          <input
+            type="file"
+            accept="audio/*"
+            disabled={journalBusy}
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file || !workout) return;
+              setJournalMsg(null);
+              setJournalBusy(true);
+              try {
+                const form = new FormData();
+                form.append("audio", file);
+                form.append("languageCode", getLanguageOption(userLanguage).sttCode || "en-IN");
+                const res = await fetch(`/api/workouts/${workout._id}/journal/dictate`, {
+                  method: "POST",
+                  body: form,
+                  credentials: "include",
+                });
+                const data = await res.json().catch(() => null);
+                if (!res.ok) {
+                  setJournalMsg(data?.error || "Dictation unavailable — type below.");
+                  return;
+                }
+                if (data?.safety?.severity === "stop") {
+                  await triggerSafetyStop(data.safety);
+                  return;
+                }
+                setJournalRaw(data?.rawTranscript || "");
+                setJournalText(data?.cleanedText || data?.rawTranscript || "");
+                setJournalMsg(data?.degraded ? data?.message || "Used raw transcript." : "Review and edit, then tap Save journal.");
+              } catch {
+                setJournalMsg("Dictation unavailable — type below.");
+              } finally {
+                setJournalBusy(false);
+              }
+            }}
+          />
+        </label>
+        <textarea
+          rows={3}
+          aria-label="Workout journal text"
+          value={journalText}
+          onChange={(e) => setJournalText(e.target.value)}
+          placeholder="How did today's workout feel?"
+          className="w-full rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 text-[14px]"
+        />
+        <Button
+          fullWidth
+          variant="secondary"
+          disabled={journalBusy || !journalText.trim()}
+          onClick={async () => {
+            if (!workout) return;
+            setJournalMsg(null);
+            setJournalBusy(true);
+            try {
+              const res = await apiFetch<{ safety?: SafetyResult }>(
+                `/api/workouts/${workout._id}/journal`,
+                {
+                  method: "PUT",
+                  body: JSON.stringify({
+                    text: journalText.trim(),
+                    rawTranscript: journalRaw || undefined,
+                    source: journalRaw ? "dictate" : "manual",
+                  }),
+                }
+              );
+              if (res.safety?.severity === "stop") {
+                await triggerSafetyStop(res.safety);
+                return;
+              }
+              setJournalMsg("Journal saved to History.");
+            } catch (err) {
+              setJournalMsg(err instanceof ApiError ? err.message : "Could not save journal.");
+            } finally {
+              setJournalBusy(false);
+            }
+          }}
+        >
+          Save journal
+        </Button>
       </Card>
 
       <Button fullWidth variant="secondary" onClick={handleFinishWorkout}>

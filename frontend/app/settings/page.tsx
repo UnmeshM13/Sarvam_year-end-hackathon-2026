@@ -36,6 +36,15 @@ export default function SettingsPage() {
   const [voiceAgentNote, setVoiceAgentNote] = useState<string | null>(null);
   const [voicePricingNote, setVoicePricingNote] = useState<string | null>(null);
   const [callBusy, setCallBusy] = useState(false);
+  const [physioConsent, setPhysioConsent] = useState(false);
+  const [physioBusy, setPhysioBusy] = useState(false);
+  const [physioNote, setPhysioNote] = useState<string | null>(null);
+  const [physioCandidates, setPhysioCandidates] = useState<
+    { area: string | null; movementToAvoid: string }[]
+  >([]);
+  const [physioSaved, setPhysioSaved] = useState<
+    { id: string; area: string | null; movementToAvoid: string }[]
+  >([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -79,6 +88,11 @@ export default function SettingsPage() {
             setVoiceAgentNote(r.voiceAgentStatus.reason);
             setVoicePricingNote(r.voiceAgentStatus.pricingNote);
           })
+          .catch(() => {});
+        apiFetch<{ restrictions: { id: string; area: string | null; movementToAvoid: string }[] }>(
+          "/api/physio/restrictions"
+        )
+          .then((r) => setPhysioSaved(r.restrictions || []))
           .catch(() => {});
       })
       .catch((err) => {
@@ -573,6 +587,121 @@ export default function SettingsPage() {
           >
             Turn off calls immediately
           </Button>
+        ) : null}
+      </Card>
+
+      <Card className="space-y-3">
+        <p className="text-[16px] font-semibold">Physio note upload (Document AI)</p>
+        <p className="text-[12px] text-[#A7B0BE]">
+          Files are processed in memory and never stored. Only movements you confirm are added as restrictions in the workout planner.
+        </p>
+        <label className="flex items-start gap-2.5 text-[13px]">
+          <input
+            type="checkbox"
+            checked={physioConsent}
+            onChange={(e) => setPhysioConsent(e.target.checked)}
+            className="mt-0.5 h-5 w-5 accent-[#B8F34A]"
+          />
+          <span>I consent to sending this file to Sarvam Document AI to extract movements to avoid (not stored).</span>
+        </label>
+        <label className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-[12px] border border-dashed border-[#B8F34A] bg-[#0F1115] px-3 text-[13px] font-semibold text-[#B8F34A]">
+          {physioBusy ? "Reading document..." : "Upload PDF or Photo"}
+          <input
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            disabled={!physioConsent || physioBusy}
+            className="hidden"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file || !physioConsent) return;
+              setPhysioBusy(true);
+              setPhysioNote(null);
+              try {
+                const form = new FormData();
+                form.append("file", file);
+                form.append("consent", "true");
+                const res = await fetch("/api/physio/extract", {
+                  method: "POST",
+                  body: form,
+                  credentials: "include",
+                });
+                const data = await res.json().catch(() => null);
+                if (!res.ok) {
+                  setPhysioNote(data?.error || "Document AI unavailable.");
+                  return;
+                }
+                setPhysioCandidates(data?.candidates || []);
+                setPhysioNote(data?.note || null);
+              } catch {
+                setPhysioNote("Could not read physio note right now.");
+              } finally {
+                setPhysioBusy(false);
+              }
+            }}
+          />
+        </label>
+        {physioNote ? <p className="text-[12px] text-[#A7B0BE]">{physioNote}</p> : null}
+        {physioCandidates.length > 0 ? (
+          <div className="space-y-2 rounded-[10px] border border-[#2C323D] bg-[#0F1115] p-3">
+            <p className="text-[12px] font-semibold text-[#F5F7FA]">Confirm extracted restrictions:</p>
+            {physioCandidates.map((c, idx) => (
+              <input
+                key={idx}
+                type="text"
+                value={c.movementToAvoid}
+                onChange={(e) =>
+                  setPhysioCandidates((prev) =>
+                    prev.map((x, i) => (i === idx ? { ...x, movementToAvoid: e.target.value } : x))
+                  )
+                }
+                className="w-full min-h-[40px] rounded-[8px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+              />
+            ))}
+            <Button
+              fullWidth
+              variant="secondary"
+              onClick={async () => {
+                const res = await apiFetch<{
+                  restrictions: { id: string; area: string | null; movementToAvoid: string }[];
+                }>("/api/physio/restrictions", {
+                  method: "PUT",
+                  body: JSON.stringify({ restrictions: physioCandidates }),
+                });
+                setPhysioSaved(res.restrictions || []);
+                setPhysioCandidates([]);
+                setPhysioNote("Confirmed restrictions added to your planner.");
+              }}
+            >
+              Confirm &amp; add restrictions
+            </Button>
+          </div>
+        ) : null}
+        {physioSaved.length > 0 ? (
+          <ul className="space-y-1.5 text-[13px]">
+            {physioSaved.map((r) => (
+              <li
+                key={r.id}
+                className="flex items-center justify-between gap-2 rounded-[8px] border border-[#2C323D] bg-[#0F1115] px-2.5 py-1.5"
+              >
+                <span>
+                  Avoid: {r.movementToAvoid}
+                  {r.area ? ` (${r.area})` : ""}
+                </span>
+                <button
+                  type="button"
+                  className="text-[11px] text-[#FF6B6B] underline"
+                  onClick={async () => {
+                    const res = await apiFetch<{
+                      restrictions: { id: string; area: string | null; movementToAvoid: string }[];
+                    }>(`/api/physio/restrictions/${r.id}`, { method: "DELETE" });
+                    setPhysioSaved(res.restrictions || []);
+                  }}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </Card>
 

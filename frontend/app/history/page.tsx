@@ -81,6 +81,10 @@ export default function HistoryPage() {
   const [manualDuration, setManualDuration] = useState("");
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
+  const [checkinOptIn, setCheckinOptIn] = useState(false);
+  const [checkinReply, setCheckinReply] = useState<string | null>(null);
+  const [checkinNote, setCheckinNote] = useState<string | null>(null);
+  const [checkinBusy, setCheckinBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,6 +129,9 @@ export default function HistoryPage() {
         }
         if (cRes) setConsistency(cRes);
         if (calRes) setCalendar(calRes);
+        apiFetch<{ optIn: boolean }>("/api/checkin/status")
+          .then((s) => setCheckinOptIn(Boolean(s.optIn)))
+          .catch(() => {});
         setLoading(false);
       })
       .catch((err) => {
@@ -197,6 +204,61 @@ export default function HistoryPage() {
           It has been {progression.daysSinceLastWorkout} days since your last finished workout. Your next plan will ease in with fewer sets and ~10% lighter weights.
         </Alert>
       ) : null}
+
+      <Card className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[15px] font-semibold">Weekly check-in agent</p>
+            <p className="text-[12px] text-[#A7B0BE]">
+              Opt-in only. Sends anonymized workout stats (no name, email, phone, or physio data).
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            aria-label="Opt in to weekly check-in agent"
+            checked={checkinOptIn}
+            onChange={async (e) => {
+              const next = e.target.checked;
+              setCheckinOptIn(next);
+              await apiFetch("/api/checkin/opt-in", {
+                method: "PUT",
+                body: JSON.stringify({ optIn: next }),
+              }).catch(() => {});
+            }}
+            className="h-5 w-5 accent-[#B8F34A]"
+          />
+        </div>
+        {checkinOptIn ? (
+          <Button
+            variant="secondary"
+            fullWidth
+            disabled={checkinBusy}
+            onClick={async () => {
+              setCheckinBusy(true);
+              setCheckinNote(null);
+              try {
+                const res = await apiFetch<{ reply: string; note?: string }>("/api/checkin/weekly", {
+                  method: "POST",
+                });
+                setCheckinReply(res.reply);
+                setCheckinNote(res.note || null);
+              } catch (err) {
+                setCheckinNote(err instanceof ApiError ? err.message : "Could not run check-in.");
+              } finally {
+                setCheckinBusy(false);
+              }
+            }}
+          >
+            {checkinBusy ? "Checking in..." : "Get weekly check-in"}
+          </Button>
+        ) : null}
+        {checkinReply ? (
+          <p className="rounded-[10px] border border-[#2C323D] bg-[#0F1115] p-3 text-[13px] text-[#F5F7FA]">
+            {checkinReply}
+          </p>
+        ) : null}
+        {checkinNote ? <p className="text-[11px] text-[#A7B0BE]">{checkinNote}</p> : null}
+      </Card>
 
       {calendar ? (
         <Card className="space-y-3">
@@ -634,6 +696,11 @@ export default function HistoryPage() {
                     {w.progressNote?.text ? (
                       <p className="text-[13px] text-[#F5F7FA] bg-[#0F1115] border border-[#2C323D] rounded-[8px] px-2.5 py-1.5 mt-1">
                         {w.progressNote.text}
+                      </p>
+                    ) : null}
+                    {w.journal?.text ? (
+                      <p className="text-[12px] text-[#A7B0BE] bg-[#0F1115] border border-[#2C323D] rounded-[8px] px-2.5 py-1.5 mt-1">
+                        <strong className="text-[#F5F7FA]">Journal:</strong> {w.journal.text}
                       </p>
                     ) : null}
                     {w.progressStats?.exercises && w.progressStats.exercises.length > 0 ? (
