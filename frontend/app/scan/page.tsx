@@ -5,7 +5,13 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { BottomNav } from "@/components/BottomNav";
-import { apiFetch, EQUIPMENT_OPTIONS, type SetLogItem, type WorkoutRecord } from "@/lib/api";
+import {
+  apiFetch,
+  EQUIPMENT_OPTIONS,
+  redirectIfAdultRequired,
+  type SetLogItem,
+  type WorkoutRecord,
+} from "@/lib/api";
 import { saveLocalActiveWorkout } from "@/lib/offline/storage";
 import {
   getLanguageOption,
@@ -197,6 +203,8 @@ export default function ScanPage() {
       });
       if (!canPlaySpeechResponse(speechStateRef.current, generation)) return;
       if (!res.ok) {
+        const errData = await res.json().catch(() => null);
+        redirectIfAdultRequired(res.status, errData);
         speechStateRef.current = markSpeechFailed(speechStateRef.current, generation);
         return;
       }
@@ -445,6 +453,7 @@ export default function ScanPage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
+        if (redirectIfAdultRequired(res.status, data)) return;
         setErrorMsg(data?.error || "Could not analyze photo. Pick equipment manually below.");
         return;
       }

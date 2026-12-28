@@ -39,6 +39,12 @@ const swapsRequestSchema = z.object({
   painNote: z.string().max(400).optional().default(""),
 });
 
+const applySwapSchema = z.object({
+  fromExerciseId: z.string().trim().min(1).max(80),
+  toExerciseId: z.string().trim().min(1).max(80),
+  painNote: z.string().max(400).optional().default(""),
+});
+
 const aiNoteSchema = z.object({
   summary: z.string().min(1).max(280),
 });
@@ -229,6 +235,7 @@ async function getSwaps(req, res, next) {
     const exercises = await loadExerciseCatalog();
 
     let unavailable = parsed.data.unavailableEquipment || [];
+    let workoutMode = user?.profile?.mode || "gym";
     if (req.params.id) {
       const workout = await Workout.findOne({
         _id: req.params.id,
@@ -237,17 +244,28 @@ async function getSwaps(req, res, next) {
       if (!workout) {
         return res.status(404).json({ error: "Workout not found" });
       }
+      workoutMode = workout.mode || workoutMode;
       if (unavailable.length === 0) {
         unavailable = workout.equipmentUnavailable || [];
       }
     }
 
+    const defaultEq =
+      workoutMode === "home"
+        ? (user?.profile?.homeEquipment || ["bodyweight"])
+        : (user?.profile?.equipment || ["bodyweight"]);
+    const confirmedPhysio = Array.isArray(user?.profile?.physioRestrictions)
+      ? user.profile.physioRestrictions
+      : [];
+    const physioAreas = confirmedPhysio.map((r) => r.area).filter(Boolean);
+    const mergedMildPainAreas = Array.from(new Set([...(safety.affectedAreas || []), ...physioAreas]));
+
     const swaps = findSwaps({
       exercises,
       targetSlug: parsed.data.exerciseId,
-      equipment: parsed.data.equipment || user?.profile?.equipment || ["bodyweight"],
+      equipment: parsed.data.equipment || defaultEq,
       unavailableEquipment: unavailable,
-      mildPainAreas: safety.affectedAreas || [],
+      mildPainAreas: mergedMildPainAreas,
     });
 
     return res.status(200).json({ safety, swaps });
@@ -256,8 +274,112 @@ async function getSwaps(req, res, next) {
   }
 }
 
+async function applySwap(req, res, next) {
+  try {
+    const parsed = applySwapSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Invalid swap apply request" });
+    }
+
+    const workout = await Workout.findOne({
+      _id: req.params.id,
+      userId: req.user.id,
+    });
+    if (!workout) {
+      return res.status(404).json({ error: "Workout not found" });
+    }
+    if (workout.status === "stopped" || workout.status === "done") {
+      return res.status(409).json({
+        error: "Cannot swap exercises in a finished or safety-stopped workout",
+      });
+    }
+
+    const safety = checkSafety(parsed.data.painNote);
+    if (safety.severity === "stop") {
+      workout.status = "stopped";
+      workout.stoppedReason = safety.reason;
+      workout.completedAt = new Date();
+      workout.restEndsAt = null;
+      await workout.save();
+      return res.status(200).json({ safety, workout, swappedTo: null });
+    }
+
+    const planExercises = workout.plan?.exercises;
+    if (!Array.isArray(planExercises)) {
+      return res.status(400).json({ error: "Workout has no plan exercises to swap" });
+    }
+    const targetIdx = planExercises.findIndex(
+      (ex) => ex.exerciseId === parsed.data.fromExerciseId
+    );
+    if (targetIdx < 0) {
+      return res.status(400).json({ error: "Exercise to swap not found in this workout" });
+    }
+
+    const user = await User.findById(req.user.id).lean();
+    const exercises = await loadExerciseCatalog();
+    const activeMode = workout.mode || user?.profile?.mode || "gym";
+    const equipment =
+      activeMode === "home"
+        ? (user?.profile?.homeEquipment || ["bodyweight"])
+        : (user?.profile?.equipment || ["bodyweight"]);
+    const confirmedPhysio = Array.isArray(user?.profile?.physioRestrictions)
+      ? user.profile.physioRestrictions
+      : [];
+    const physioAreas = confirmedPhysio.map((r) => r.area).filter(Boolean);
+    const mergedMildPainAreas = Array.from(new Set([...(safety.affectedAreas || []), ...physioAreas]));
+
+    const allowedSwaps = findSwaps({
+      exercises,
+      targetSlug: parsed.data.fromExerciseId,
+      equipment,
+      unavailableEquipment: workout.equipmentUnavailable || [],
+      mildPainAreas: mergedMildPainAreas,
+    });
+
+    const chosen = allowedSwaps.find((s) => s.exerciseId === parsed.data.toExerciseId);
+    if (!chosen) {
+      return res.status(400).json({
+        error: "That exercise is not an allowed swap under your current equipment and safety rules.",
+      });
+    }
+
+    const prev = planExercises[targetIdx];
+    const nextExercise = {
+      ...prev,
+      exerciseId: chosen.exerciseId,
+      name: chosen.name,
+      equipment: chosen.equipment,
+      muscles: chosen.muscles,
+      movement: chosen.movement,
+      compound: chosen.compound,
+      restSeconds: chosen.restSeconds,
+      cues: chosen.cues,
+    };
+    delete nextExercise.suggestedWeightKg;
+    delete nextExercise.progressionAction;
+    delete nextExercise.progressionReason;
+    delete nextExercise.lastWeightKg;
+
+    const updatedExercises = planExercises.map((ex, idx) =>
+      idx === targetIdx ? nextExercise : ex
+    );
+    workout.plan = {
+      ...workout.plan,
+      exercises: updatedExercises,
+    };
+    workout.currentExerciseId = chosen.exerciseId;
+    workout.markModified("plan");
+    await workout.save();
+
+    return res.status(200).json({ safety, workout, swappedTo: chosen });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   generatePlan,
   getSwaps,
+  applySwap,
   loadExerciseCatalog,
 };

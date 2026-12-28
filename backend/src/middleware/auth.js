@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const { getConfig } = require("../config/env");
+const User = require("../models/User");
 
 const AUTH_COOKIE_NAME = "gb_token";
 
@@ -91,6 +92,33 @@ function requireRole(...allowedRoles) {
   };
 }
 
+async function requireAdult(req, res, next) {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+    const query = User.findById(req.user.id);
+    const user =
+      query && typeof query.select === "function"
+        ? await query.select("profile.isAdult").lean()
+        : query && typeof query.lean === "function"
+          ? await query.lean()
+          : await query;
+    if (!user) {
+      return res.status(401).json({ error: "Account not found" });
+    }
+    if (!user.profile?.isAdult) {
+      return res.status(403).json({
+        error: "Please confirm you are 18 or older to use this feature.",
+        code: "ADULT_REQUIRED",
+      });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   AUTH_COOKIE_NAME,
   signToken,
@@ -98,4 +126,5 @@ module.exports = {
   clearAuthCookie,
   requireAuth,
   requireRole,
+  requireAdult,
 };

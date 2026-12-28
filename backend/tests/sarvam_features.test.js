@@ -99,6 +99,7 @@ test("Feature 2 (Dictate): disabled gracefully when env unset & safety runs on r
 
   const orig = {
     userFindOne: User.findOne,
+    userFindById: User.findById,
     userCreate: User.create,
     workoutFindOne: Workout.findOne,
   };
@@ -114,8 +115,17 @@ test("Feature 2 (Dictate): disabled gracefully when env unset & safety runs on r
       then: (resolve, reject) => Promise.resolve(found).then(resolve, reject),
     };
   };
+  User.findById = (id) => {
+    const found = users.find((u) => String(u._id) === String(id)) || null;
+    return { lean: () => Promise.resolve(found ? { ...found } : null) };
+  };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+    };
     users.push(doc);
     return doc;
   };
@@ -197,6 +207,7 @@ test("Feature 3 (Document AI): area normalization, async poll, consent required,
   const { port } = server.address();
 
   const origFindOne = User.findOne;
+  const origFindById = User.findById;
   const origCreate = User.create;
   const users = [];
   User.findOne = (q) => {
@@ -204,8 +215,17 @@ test("Feature 3 (Document AI): area normalization, async poll, consent required,
     const res = found ? { ...found } : null;
     return { select: () => Promise.resolve(res), lean: () => Promise.resolve(res) };
   };
+  User.findById = (id) => {
+    const found = users.find((u) => String(u._id) === String(id)) || null;
+    return { lean: () => Promise.resolve(found ? { ...found } : null) };
+  };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+    };
     users.push(doc);
     return doc;
   };

@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { Button } from "./Button";
+import { redirectIfAdultRequired } from "@/lib/api";
 
 interface MicButtonProps {
   label?: string;
@@ -141,6 +142,7 @@ export function MicButton({
           });
           const data = await res.json().catch(() => null);
           if (!res.ok) {
+            if (redirectIfAdultRequired(res.status, data)) return;
             onFallbackMessage?.(
               data?.error || "Could not transcribe voice right now. Please type instead."
             );

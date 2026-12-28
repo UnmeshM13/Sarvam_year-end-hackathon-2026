@@ -118,6 +118,10 @@ const userSchema = new mongoose.Schema(
       type: profileSchema,
       default: () => ({}),
     },
+    savedDietPlan: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,

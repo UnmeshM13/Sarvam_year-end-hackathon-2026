@@ -129,7 +129,13 @@ test("Phase 1 Consistency API: schedule update, GET /api/consistency, and user i
     return found;
   };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.push(doc);
     return doc;
   };
@@ -304,7 +310,13 @@ test("Phase 2 Calendar API: GET /api/consistency/calendar auth & user isolation"
     return { lean: () => Promise.resolve(found ? { ...found } : null) };
   };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.push(doc);
     return doc;
   };

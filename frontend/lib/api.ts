@@ -240,10 +240,25 @@ export interface WorkoutRecord {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
+}
+
+export function redirectIfAdultRequired(
+  status: number,
+  data: { code?: string } | null | undefined
+): boolean {
+  if (status === 403 && data?.code === "ADULT_REQUIRED") {
+    if (typeof window !== "undefined" && window.location.pathname !== "/onboarding") {
+      window.location.assign("/onboarding");
+    }
+    return true;
+  }
+  return false;
 }
 
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
@@ -330,13 +345,15 @@ export async function apiFetch<T = unknown>(
     }
 
     if (!res.ok) {
+      redirectIfAdultRequired(res.status, data);
       if (res.status === 429) {
         throw new ApiError(
           data?.error || "Too many requests right now. Please wait a moment and try again.",
-          429
+          429,
+          data?.code
         );
       }
-      throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
+      throw new ApiError(data?.error || `Request failed (${res.status})`, res.status, data?.code);
     }
     return data as T;
   }

@@ -14,6 +14,7 @@ import { BottomNav } from "@/components/BottomNav";
 import {
   apiFetch,
   ApiError,
+  redirectIfAdultRequired,
   type PlanExercise,
   type SetLogItem,
   type UserData,
@@ -582,30 +583,38 @@ export default function WorkoutPage() {
     }
   }
 
-  function applySwap(opt: SwapOption) {
-    if (!workout || !workout.plan) return;
-    const updatedExercises = workout.plan.exercises.map((ex, idx) =>
-      idx === selectedIdx
-        ? {
-            ...ex,
-            exerciseId: opt.exerciseId,
-            name: opt.name,
-            equipment: opt.equipment,
-            muscles: opt.muscles,
-            movement: opt.movement,
-            compound: opt.compound,
-            restSeconds: opt.restSeconds,
-            cues: opt.cues,
-          }
-        : ex
-    );
-    const updatedWorkout: WorkoutRecord = {
-      ...workout,
-      plan: { ...workout.plan, exercises: updatedExercises },
-    };
-    setWorkout(updatedWorkout);
-    saveLocalActiveWorkout(updatedWorkout);
-    setSwaps(null);
+  async function applySwap(opt: SwapOption) {
+    if (!workout || !workout.plan || !currentExercise) return;
+    setNotice(null);
+    try {
+      const res = await apiFetch<{ safety?: SafetyResult; workout: WorkoutRecord }>(
+        `/api/workouts/${workout._id}/swaps/apply`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            fromExerciseId: currentExercise.exerciseId,
+            toExerciseId: opt.exerciseId,
+          }),
+        }
+      );
+      if (res.safety?.severity === "stop") {
+        await triggerSafetyStop(res.safety);
+        return;
+      }
+      const nextWorkout: WorkoutRecord = {
+        ...res.workout,
+        sets,
+      };
+      setWorkout(nextWorkout);
+      saveLocalActiveWorkout(nextWorkout);
+      setSwaps(null);
+    } catch (err) {
+      setNotice(
+        err instanceof ApiError && err.message
+          ? err.message
+          : "Could not save exercise swap. Please try again."
+      );
+    }
   }
 
   async function handleFinishWorkout() {
@@ -1201,6 +1210,7 @@ export default function WorkoutPage() {
                 });
                 const data = await res.json().catch(() => null);
                 if (!res.ok) {
+                  if (redirectIfAdultRequired(res.status, data)) return;
                   setJournalMsg(data?.error || "Dictation unavailable — type below.");
                   return;
                 }

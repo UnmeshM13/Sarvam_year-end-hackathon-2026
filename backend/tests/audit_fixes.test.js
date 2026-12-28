@@ -50,6 +50,7 @@ test("Audit A: PUT /api/diet/prices rejects unknown food IDs and invalid values"
       _id: new mongoose.Types.ObjectId(),
       role: "user",
       ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
       save: async function save() { return this; },
     };
     users.push(doc);

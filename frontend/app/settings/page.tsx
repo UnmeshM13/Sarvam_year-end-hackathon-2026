@@ -6,7 +6,7 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/Button";
 import { Alert } from "@/components/Alert";
 import { BottomNav } from "@/components/BottomNav";
-import { apiFetch, ApiError, EQUIPMENT_OPTIONS, type UserData } from "@/lib/api";
+import { apiFetch, ApiError, EQUIPMENT_OPTIONS, redirectIfAdultRequired, type UserData } from "@/lib/api";
 import { LANGUAGE_OPTIONS, getLanguageOption } from "@/lib/languages";
 import { useLanguage } from "@/components/LanguageProvider";
 import { saveLocalActiveWorkout } from "@/lib/offline/storage";
@@ -497,6 +497,7 @@ export default function SettingsPage() {
                 });
                 const data = await res.json().catch(() => null);
                 if (!res.ok) {
+                  if (redirectIfAdultRequired(res.status, data)) return;
                   setPhysioNote(data?.error || "Document AI unavailable.");
                   return;
                 }

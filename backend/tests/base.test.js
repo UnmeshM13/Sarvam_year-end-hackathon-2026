@@ -285,7 +285,12 @@ test("API Auth, Roles, Ownership, bcrypt, Offline Safety Stop & Duplicate Set Pr
 
   User.create = async (data) => {
     const id = new mongoose.Types.ObjectId();
-    const doc = { _id: id, ...data, createdAt: new Date() };
+    const doc = {
+      _id: id,
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.set(String(id), doc);
     return doc;
   };

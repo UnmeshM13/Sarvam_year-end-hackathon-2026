@@ -44,6 +44,7 @@ interface DietPlanItem {
 interface DietPlanResponse {
   requiresProfessional: boolean;
   professionalMessage: string | null;
+  savedAt?: string | null;
   plan: {
     city: string;
     goal: string;
@@ -94,6 +95,7 @@ export default function DietPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [priceMsg, setPriceMsg] = useState<string | null>(null);
+  const [pricesChangedSinceSave, setPricesChangedSinceSave] = useState(false);
   const [result, setResult] = useState<DietPlanResponse | null>(null);
 
   useEffect(() => {
@@ -111,6 +113,13 @@ export default function DietPage() {
       dietPref?: string;
       hideCalories?: boolean;
       isAdult?: boolean;
+      savedDietPlan?: {
+        plan: NonNullable<DietPlanResponse["plan"]>;
+        explanation: DietPlanResponse["explanation"];
+        sources: NutritionSource[];
+        language?: string;
+        savedAt?: string;
+      } | null;
     }>("/api/diet/foods")
       .then((res) => {
         setFoods(res.foods || []);
@@ -128,6 +137,16 @@ export default function DietPage() {
         }
         if (typeof res.dietPlanPrefs?.bodyWeightKg === "number") {
           setBodyWeightKg(String(res.dietPlanPrefs.bodyWeightKg));
+        }
+        if (res.savedDietPlan?.plan) {
+          setResult({
+            requiresProfessional: false,
+            professionalMessage: null,
+            savedAt: res.savedDietPlan.savedAt || null,
+            plan: res.savedDietPlan.plan,
+            explanation: res.savedDietPlan.explanation || null,
+            sources: res.savedDietPlan.sources || res.sources || [],
+          });
         }
 
         const initialPrices: Record<string, string> = {};
@@ -175,7 +194,12 @@ export default function DietPage() {
         method: "PUT",
         body: JSON.stringify({ prices: payload }),
       });
-      setPriceMsg("Your private local prices are saved and will be used in your plan.");
+      if (result?.plan) {
+        setPricesChangedSinceSave(true);
+        setPriceMsg("Local prices saved. Recalculate your diet plan above to update costs.");
+      } else {
+        setPriceMsg("Your private local prices are saved and will be used in your plan.");
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not save local prices.");
     } finally {
@@ -212,6 +236,7 @@ export default function DietPage() {
         }),
       });
       setResult(res);
+      setPricesChangedSinceSave(false);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not calculate budget diet plan.");
     } finally {
@@ -425,6 +450,16 @@ export default function DietPage() {
           </Alert>
         ) : result.plan ? (
           <Card className="space-y-3 border-[#B8F34A]">
+            {result.savedAt ? (
+              <p className="text-[12px] text-[#A7B0BE]">
+                Saved plan from {new Date(result.savedAt).toLocaleString()}
+              </p>
+            ) : null}
+            {pricesChangedSinceSave ? (
+              <Alert variant="warning">
+                Local food prices changed after this plan was saved. Tap Calculate Budget Diet Plan to recalculate.
+              </Alert>
+            ) : null}
             <Alert variant={result.plan.targetMet ? "success" : "warning"}>
               {result.plan.honestStatusMessage}
             </Alert>
@@ -452,7 +487,7 @@ export default function DietPage() {
               </div>
             </div>
 
-            {!hideCalories && result.plan.dailyCalories !== null ? (
+            {!hideCalories && !result.plan.hideCalories && result.plan.dailyCalories !== null ? (
               <p className="text-[13px] text-[#A7B0BE]">
                 Staples energy: ~{result.plan.dailyCalories} kcal/day (remaining meals &amp; grains separate).
               </p>

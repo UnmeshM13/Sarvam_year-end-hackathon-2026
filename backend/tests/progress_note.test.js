@@ -171,7 +171,13 @@ test("Workout finish, unfinished workout, set deletion updates stats/note, and o
     };
   };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.push(doc);
     return doc;
   };

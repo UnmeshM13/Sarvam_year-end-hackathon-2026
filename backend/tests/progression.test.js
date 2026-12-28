@@ -285,7 +285,12 @@ test("Progression API: auth required, owner isolation, plan integration & RPE/RI
     return { lean: () => Promise.resolve(found) };
   };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.set(String(doc._id), doc);
     return doc;
   };

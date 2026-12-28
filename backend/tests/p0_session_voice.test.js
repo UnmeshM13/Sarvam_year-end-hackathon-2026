@@ -97,6 +97,7 @@ test("Test 11 & 12: Active session recovery, 12h auto-abandon, pause/resume, sto
 
   const orig = {
     userFindOne: User.findOne,
+    userFindById: User.findById,
     userCreate: User.create,
     workoutFind: Workout.find,
     workoutFindOne: Workout.findOne,
@@ -117,8 +118,17 @@ test("Test 11 & 12: Active session recovery, 12h auto-abandon, pause/resume, sto
       lean: () => Promise.resolve(found ? { ...found } : null),
     };
   };
+  User.findById = (id) => {
+    const found = users.get(String(id)) || null;
+    return { lean: () => Promise.resolve(found ? { ...found } : null) };
+  };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.set(String(doc._id), doc);
     return doc;
   };
@@ -378,6 +388,7 @@ test("Step 6: POST /api/voice/start auth, field extraction, and safety stop", as
 
   const users = [];
   const origUserFindOne = User.findOne;
+  const origUserFindById = User.findById;
   const origUserCreate = User.create;
   User.findOne = (query) => {
     const found =
@@ -391,12 +402,16 @@ test("Step 6: POST /api/voice/start auth, field extraction, and safety stop", as
       then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
     };
   };
+  User.findById = (id) => {
+    const found = users.find((u) => String(u._id) === String(id)) || null;
+    return { lean: () => Promise.resolve(found ? { ...found } : null) };
+  };
   User.create = async (data) => {
     const doc = {
       _id: new mongoose.Types.ObjectId(),
       role: "user",
-      profile: {},
       ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
     };
     users.push(doc);
     return doc;

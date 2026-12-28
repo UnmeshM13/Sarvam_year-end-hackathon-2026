@@ -70,7 +70,13 @@ test("Empty workout rules: discard 0-set finish, delete workout on last set dele
     return { lean: () => Promise.resolve(found ? { ...found } : null) };
   };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.push(doc);
     return doc;
   };

@@ -49,6 +49,27 @@ const dietPlanRequestSchema = z.object({
   notes: z.string().max(300).optional().default(""),
 });
 
+function sanitizeSavedDietPlan(saved, hideCalories) {
+  if (!saved || !saved.plan) return null;
+  if (!hideCalories) return saved;
+  const sanitizedItems = Array.isArray(saved.plan.items)
+    ? saved.plan.items.map((item) => {
+        const copy = { ...item };
+        delete copy.calories;
+        return copy;
+      })
+    : [];
+  return {
+    ...saved,
+    plan: {
+      ...saved.plan,
+      hideCalories: true,
+      dailyCalories: null,
+      items: sanitizedItems,
+    },
+  };
+}
+
 async function getDietFoods(req, res, next) {
   try {
     const user = await User.findById(req.user.id).lean();
@@ -67,6 +88,7 @@ async function getDietFoods(req, res, next) {
         estimateDate: PRICE_ESTIMATE_DATE,
       };
     });
+    const hideCalories = Boolean(user.profile?.hideCalories);
 
     return res.status(200).json({
       foods,
@@ -76,8 +98,9 @@ async function getDietFoods(req, res, next) {
       dietPlanPrefs: user.profile?.dietPlanPrefs || {},
       goal: user.profile?.goal || "general",
       dietPref: user.profile?.dietPref || "any",
-      hideCalories: Boolean(user.profile?.hideCalories),
+      hideCalories,
       isAdult: Boolean(user.profile?.isAdult),
+      savedDietPlan: sanitizeSavedDietPlan(user.savedDietPlan, hideCalories),
     });
   } catch (err) {
     return next(err);
@@ -139,6 +162,7 @@ async function generateBudgetDietPlan(req, res, next) {
     if (!user.profile?.isAdult) {
       return res.status(403).json({
         error: "Budget diet planning is for adults (18+) only.",
+        code: "ADULT_REQUIRED",
       });
     }
 
@@ -155,7 +179,6 @@ async function generateBudgetDietPlan(req, res, next) {
       allergies: data.allergies,
       bodyWeightKg: data.bodyWeightKg ?? null,
     };
-    await user.save();
 
     const result = computeBudgetDietPlan({
       monthlyBudgetInr: data.monthlyBudgetInr,
@@ -171,6 +194,9 @@ async function generateBudgetDietPlan(req, res, next) {
     });
 
     if (result.requiresProfessional || !result.plan) {
+      user.savedDietPlan = null;
+      user.markModified("savedDietPlan");
+      await user.save();
       return res.status(200).json({
         requiresProfessional: true,
         professionalMessage: result.professionalMessage,
@@ -185,12 +211,25 @@ async function generateBudgetDietPlan(req, res, next) {
       user.profile?.language || "en"
     );
 
+    const savedAt = new Date();
+    const savedDietPlan = {
+      plan: result.plan,
+      explanation,
+      sources: result.sources,
+      language: user.profile?.language || "en",
+      savedAt,
+    };
+    user.savedDietPlan = savedDietPlan;
+    user.markModified("savedDietPlan");
+    await user.save();
+
     return res.status(200).json({
       requiresProfessional: false,
       professionalMessage: null,
       plan: result.plan,
       explanation,
       sources: result.sources,
+      savedAt,
     });
   } catch (err) {
     return next(err);

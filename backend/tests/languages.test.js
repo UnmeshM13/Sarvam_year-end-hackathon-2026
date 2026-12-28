@@ -116,6 +116,7 @@ test("Backend gates unverified-language voice commands and returns textOnly for 
 
   const orig = {
     findOne: User.findOne,
+    findById: User.findById,
     create: User.create,
   };
   const users = new Map();
@@ -127,8 +128,17 @@ test("Backend gates unverified-language voice commands and returns textOnly for 
       lean: () => Promise.resolve(found ? { ...found } : null),
     };
   };
+  User.findById = (id) => {
+    const found = users.get(String(id)) || null;
+    return { lean: () => Promise.resolve(found ? { ...found } : null) };
+  };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.set(String(doc._id), doc);
     return doc;
   };

@@ -236,7 +236,13 @@ test("Reminders API: sweep requires secret, CALL_DEMO_OTP never leaked, webhook 
   };
   User.find = () => ({ limit() { return this; }, lean: () => Promise.resolve([]) });
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      profile: { ...(data.profile || {}), isAdult: true },
+      createdAt: new Date(),
+    };
     users.push(doc);
     return doc;
   };

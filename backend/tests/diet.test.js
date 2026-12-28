@@ -135,6 +135,9 @@ test("Phase 2 Diet API: adults-only gate and private per-user local prices", asy
     if (found && typeof found.save !== "function") {
       found.save = async function save() { return this; };
     }
+    if (found && typeof found.markModified !== "function") {
+      found.markModified = () => {};
+    }
     return {
       lean: () => Promise.resolve(found ? { ...found } : null),
       then: (resolve, reject) => Promise.resolve(found).then(resolve, reject),
@@ -151,7 +154,12 @@ test("Phase 2 Diet API: adults-only gate and private per-user local prices", asy
     return found;
   };
   User.create = async (data) => {
-    const doc = { _id: new mongoose.Types.ObjectId(), role: "user", ...data, createdAt: new Date() };
+    const doc = {
+      _id: new mongoose.Types.ObjectId(),
+      role: "user",
+      ...data,
+      createdAt: new Date(),
+    };
     users.push(doc);
     return doc;
   };
@@ -199,7 +207,8 @@ test("Phase 2 Diet API: adults-only gate and private per-user local prices", asy
     assert.equal(putPrices.status, 200);
     assert.equal(putPrices.json.localFoodPrices.paneer, 350);
 
-    // User B does NOT see User A's local price override
+    // User B (adult) does NOT see User A's local price override
+    await reqJson("/api/me", { method: "PUT", cookie: cookieB, body: { isAdult: true } });
     const foodsB = await reqJson("/api/diet/foods", { cookie: cookieB });
     assert.equal(foodsB.status, 200);
     assert.equal(foodsB.json.localFoodPrices.paneer, undefined);

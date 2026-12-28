@@ -231,7 +231,7 @@ async function ensureDemoUser() {
 async function resetDemoUser(userId) {
   const user = await User.findByIdAndUpdate(
     userId,
-    { $set: { profile: { ...DEMO_DEFAULT_PROFILE } } },
+    { $set: { profile: { ...DEMO_DEFAULT_PROFILE }, savedDietPlan: null } },
     { new: true }
   );
   if (!user) return null;
