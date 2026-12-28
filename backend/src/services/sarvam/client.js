@@ -46,8 +46,13 @@ async function sarvamFetch(
         },
       });
       if (!response.ok) {
+        const errorBody =
+          typeof response.text === "function"
+            ? (await response.text().catch(() => "")).slice(0, 500)
+            : "";
         const err = new Error(`Sarvam request failed (${response.status})`);
         err.status = response.status;
+        if (errorBody) err.body = errorBody;
         lastErr = err;
         if (RETRYABLE_STATUSES.has(response.status) && attempt < maxRetries) {
           const retryAfter = parseRetryAfterMs(response.headers?.get?.("retry-after"));
@@ -132,9 +137,18 @@ async function decisionCheck({ text }) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       model: sarvam.decisionModel,
-      input: String(text || "").slice(0, 500),
-      instructions:
-        'Classify workout safety risk. Reply JSON: {"severity":"none"|"modify"|"stop","reason":"short reason"}. Use "stop" for chest pain, sharp/stabbing pain, joint instability, dizziness, fainting, breathing trouble.',
+      state: String(text || "").slice(0, 500),
+      questions: {
+        severity: {
+          type: "choice",
+          instructions: "What is the workout safety risk in this note?",
+          criteria: {
+            none: "No safety concern",
+            modify: "Mild discomfort; the exercise should be adjusted",
+            stop: "Chest pain, sharp or stabbing pain, joint instability, dizziness, fainting or breathing trouble",
+          },
+        },
+      },
     }),
   }, 6000, { maxRetries: 0, totalBudgetMs: 6000 });
 }

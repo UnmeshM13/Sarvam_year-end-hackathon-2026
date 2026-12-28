@@ -6,11 +6,6 @@ const safetyBodySchema = z.object({
   text: z.string().max(1000).optional().default(""),
 });
 
-const modelDecisionSchema = z.object({
-  severity: z.enum(["none", "modify", "stop"]),
-  reason: z.string().max(240).optional().default(""),
-});
-
 async function evaluateSafety(req, res) {
   const parsed = safetyBodySchema.safeParse(req.body || {});
   if (!parsed.success) {
@@ -24,28 +19,28 @@ async function evaluateSafety(req, res) {
     return res.status(200).json({ ...localResult, source: "rules" });
   }
 
-  // Optional Sarvam decision model refinement; fails safe to local rules.
+  // Optional Sarvam Prism Decisions API refinement; fails safe to local rules.
   try {
     const aiResp = await decisionCheck({ text: parsed.data.text });
-    const rawContent = aiResp?.choices?.[0]?.message?.content || "";
-    const jsonMatch = /\{[\s\S]*\}/.exec(rawContent);
-    if (jsonMatch) {
-      const candidate = modelDecisionSchema.safeParse(JSON.parse(jsonMatch[0]));
-      if (candidate.success && candidate.data.severity === "stop") {
-        return res.status(200).json({
-          severity: "stop",
-          reason: candidate.data.reason || "Potential safety risk detected",
-          matchedRule: "sarvam_decision",
-          affectedAreas: [],
-          hideCalories: localResult.hideCalories,
-          seekMedicalHelp: true,
-          message: STOP_MESSAGE,
-          source: "model",
-        });
-      }
+    const choice = aiResp?.answers?.severity?.choice;
+    if (choice === "stop") {
+      return res.status(200).json({
+        severity: "stop",
+        reason: "Potential safety risk detected",
+        matchedRule: "sarvam_decision",
+        affectedAreas: [],
+        hideCalories: localResult.hideCalories,
+        seekMedicalHelp: true,
+        message: STOP_MESSAGE,
+        source: "model",
+      });
     }
-  } catch {
-    // AI unavailable — return local rules result cleanly
+  } catch (err) {
+    // Log status and response body only — never the API key or user's note
+    console.warn("Sarvam Prism decision check failed:", {
+      status: err?.status ?? null,
+      body: err?.body ?? null,
+    });
   }
 
   return res.status(200).json({ ...localResult, source: "rules" });

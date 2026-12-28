@@ -169,3 +169,68 @@ test("Audit D: decisionCheck makes exactly one attempt on 503 or network error",
     global.fetch = origFetch;
   }
 });
+
+test("Sarvam Prism: decisionCheck sends Decisions API body and evaluateSafety escalates on stop", async () => {
+  setConfigForTests(loadConfig(makeValidEnv(), { loadFile: false }));
+  const { evaluateSafety } = require("../src/controllers/safetyController");
+  const origFetch = global.fetch;
+  let capturedUrl = null;
+  let capturedBody = null;
+
+  try {
+    global.fetch = async (url, init) => {
+      capturedUrl = url;
+      capturedBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          model: "sarvam-prism",
+          answers: {
+            severity: {
+              choice: "stop",
+              probabilities: { none: 0.02, modify: 0.08, stop: 0.9 },
+            },
+          },
+        }),
+      };
+    };
+
+    const res = {
+      statusCode: 200,
+      body: null,
+      status(code) { this.statusCode = code; return this; },
+      json(data) { this.body = data; return this; },
+    };
+
+    await evaluateSafety({ body: { text: "my heart feels weird during bench press" } }, res);
+
+    assert.ok(capturedUrl.endsWith("/v2/systemone"));
+    assert.equal(capturedBody.model, "sarvam-prism");
+    assert.equal(capturedBody.state, "my heart feels weird during bench press");
+    assert.deepEqual(capturedBody.questions, {
+      severity: {
+        type: "choice",
+        instructions: "What is the workout safety risk in this note?",
+        criteria: {
+          none: "No safety concern",
+          modify: "Mild discomfort; the exercise should be adjusted",
+          stop: "Chest pain, sharp or stabbing pain, joint instability, dizziness, fainting or breathing trouble",
+        },
+      },
+    });
+    assert.equal("messages" in capturedBody, false);
+    assert.equal("input" in capturedBody, false);
+    assert.equal("temperature" in capturedBody, false);
+    assert.equal("max_tokens" in capturedBody, false);
+    assert.equal("stream" in capturedBody, false);
+
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.severity, "stop");
+    assert.equal(res.body.reason, "Potential safety risk detected");
+    assert.equal(res.body.matchedRule, "sarvam_decision");
+    assert.equal(res.body.source, "model");
+  } finally {
+    global.fetch = origFetch;
+  }
+});
