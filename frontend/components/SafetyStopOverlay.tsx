@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { Button } from "./Button";
 import { useLanguage } from "./LanguageProvider";
 import { getReviewedSafetyCopy } from "@/lib/languages";
+import { trapFocusOnTab } from "./focusTrap";
 
 interface SafetyStopOverlayProps {
   reason?: string | null;
@@ -27,20 +28,13 @@ export function SafetyStopOverlay({
     buttonRef.current?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || !dialogRef.current) return;
-      const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      if (!dialogRef.current) return;
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
       );
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      trapFocusOnTab(e, focusables, document.activeElement);
     };
 
     document.addEventListener("keydown", handleKeyDown);

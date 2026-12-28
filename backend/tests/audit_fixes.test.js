@@ -6,7 +6,7 @@ const mongoose = require("mongoose");
 const { loadConfig, setConfigForTests } = require("../src/config/env");
 const { createApp } = require("../src/app");
 const User = require("../src/models/User");
-const { sarvamFetch } = require("../src/services/sarvam/client");
+const { sarvamFetch, decisionCheck } = require("../src/services/sarvam/client");
 
 function makeValidEnv() {
   return {
@@ -142,4 +142,29 @@ test("Audit D: sarvamFetch retries transient 429/503 up to 2 times and respects 
     )
   );
   assert.equal(badAttempts, 1);
+});
+
+test("Audit D: decisionCheck makes exactly one attempt on 503 or network error", async () => {
+  setConfigForTests(loadConfig(makeValidEnv(), { loadFile: false }));
+  const origFetch = global.fetch;
+  let calls = 0;
+
+  try {
+    global.fetch = async () => {
+      calls += 1;
+      return { ok: false, status: 503, headers: { get: () => "0" } };
+    };
+    await assert.rejects(() => decisionCheck({ text: "mild ache" }));
+    assert.equal(calls, 1);
+
+    calls = 0;
+    global.fetch = async () => {
+      calls += 1;
+      throw new Error("ECONNRESET");
+    };
+    await assert.rejects(() => decisionCheck({ text: "mild ache" }));
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = origFetch;
+  }
 });

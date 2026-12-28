@@ -18,10 +18,10 @@ const updatePricesSchema = z.object({
     .record(z.string().min(1).max(60), z.number().finite().positive().max(10000).nullable())
     .superRefine((obj, ctx) => {
       const keys = Object.keys(obj);
-      if (keys.length > 30) {
+      if (keys.length > VALID_FOOD_IDS.size) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Too many food price entries",
+          message: `Too many food price entries (max ${VALID_FOOD_IDS.size})`,
         });
       }
       for (const k of keys) {

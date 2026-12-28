@@ -99,7 +99,7 @@ async function transcribeAudio({ buffer, filename, mimeType, languageCode, mode 
   return sarvamFetch("/speech-to-text", {
     method: "POST",
     body: form,
-  }, 15000);
+  }, 15000, { maxRetries: 2, totalBudgetMs: 20000 });
 }
 
 async function chatCompletion({
@@ -121,7 +121,7 @@ async function chatCompletion({
       temperature,
       max_tokens: tokens,
     }),
-  }, 15000);
+  }, 15000, { maxRetries: 2, totalBudgetMs: 20000 });
 }
 
 async function decisionCheck({ text }) {
@@ -136,7 +136,7 @@ async function decisionCheck({ text }) {
       instructions:
         'Classify workout safety risk. Reply JSON: {"severity":"none"|"modify"|"stop","reason":"short reason"}. Use "stop" for chest pain, sharp/stabbing pain, joint instability, dizziness, fainting, breathing trouble.',
     }),
-  }, 6000, { maxRetries: 0 });
+  }, 6000, { maxRetries: 0, totalBudgetMs: 6000 });
 }
 
 async function analyzeEquipmentImage({ buffer, mimeType }) {
@@ -167,7 +167,7 @@ async function analyzeEquipmentImage({ buffer, mimeType }) {
         },
       ],
     }),
-  }, 20000);
+  }, 20000, { maxRetries: 1, totalBudgetMs: 25000 });
 }
 
 async function synthesizeSpeech({ text, languageCode = "en-IN", useClipModel = false }) {
@@ -185,7 +185,7 @@ async function synthesizeSpeech({ text, languageCode = "en-IN", useClipModel = f
       model,
       speaker,
     }),
-  }, 12000);
+  }, 12000, { maxRetries: 2, totalBudgetMs: 15000 });
 }
 
 /**
@@ -245,7 +245,7 @@ async function dictateAudioClip({ buffer, filename, mimeType, languageCode, styl
   return sarvamFetch("/v2/dictate", {
     method: "POST",
     body: form,
-  }, 20000);
+  }, 20000, { maxRetries: 1, totalBudgetMs: 25000 });
 }
 
 /**
@@ -270,7 +270,7 @@ async function submitDocAiExtract({ buffer, filename, mimeType, schema, language
     method: "POST",
     headers,
     body: form,
-  }, 20000);
+  }, 20000, { maxRetries: 1, totalBudgetMs: 25000 });
 }
 
 async function getDocAiJobStatus(jobId) {
