@@ -139,11 +139,170 @@ async function synthesizeSpeech({ text, languageCode = "en-IN", useClipModel = f
   }, 12000);
 }
 
+/**
+ * Translate short text via POST /translate.
+ * - mayura:v1: max 1000 chars, 11-lang set, supports code-mixed mode
+ * - sarvam-translate:v1: max 2000 chars, 23-lang set, formal mode only
+ */
+async function translateText({
+  input,
+  sourceLanguageCode = "en-IN",
+  targetLanguageCode,
+  model = "mayura:v1",
+  mode = "formal",
+}) {
+  const maxChars = model === "mayura:v1" ? 1000 : 2000;
+  const trimmed = String(input || "").slice(0, maxChars);
+  const effectiveMode = model === "mayura:v1" ? mode : "formal";
+  return sarvamFetch("/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      input: trimmed,
+      source_language_code: sourceLanguageCode,
+      target_language_code: targetLanguageCode,
+      model,
+      mode: effectiveMode,
+    }),
+  }, 10000);
+}
+
+/**
+ * Dictate a clip via POST /v2/dictate (no trailing slash!).
+ * Empty optional form fields return 400 per docs, so omit them when unset.
+ */
+async function dictateAudioClip({ buffer, filename, mimeType, languageCode, style, outputRules, model }) {
+  const cleanType = cleanMimeType(mimeType, "audio/wav");
+  const safeName = filename || (cleanType.includes("wav") ? "journal.wav" : "journal.webm");
+  // Dictate uses or-IN for Odia instead of od-IN
+  const normalizedLang = languageCode === "od-IN" ? "or-IN" : languageCode;
+
+  const form = new FormData();
+  const blob = new Blob([buffer], { type: cleanType });
+  form.append("file", blob, safeName);
+  if (normalizedLang && normalizedLang !== "unknown" && normalizedLang !== "auto") {
+    form.append("language_code", normalizedLang);
+  }
+  if (model) {
+    form.append("model", String(model).trim());
+  }
+  if (style && typeof style === "object") {
+    form.append("style", JSON.stringify(style));
+  }
+  if (outputRules && String(outputRules).trim()) {
+    form.append("output_rules", String(outputRules).trim());
+  }
+
+  return sarvamFetch("/v2/dictate", {
+    method: "POST",
+    body: form,
+  }, 20000);
+}
+
+/**
+ * Document AI Extract (async): submit -> poll status -> fetch results.
+ * Never stores the uploaded file.
+ */
+async function submitDocAiExtract({ buffer, filename, mimeType, schema, language = "en-IN", idempotencyKey }) {
+  const cleanType = cleanMimeType(mimeType, "application/pdf");
+  const safeName = filename || (cleanType.includes("pdf") ? "physio.pdf" : "physio.jpg");
+  const form = new FormData();
+  const blob = new Blob([buffer], { type: cleanType });
+  form.append("file", blob, safeName);
+  form.append("schema", JSON.stringify(schema));
+  if (language) {
+    form.append("language", language);
+  }
+
+  const headers = {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+
+  return sarvamFetch("/doc-ai/v1/job/extract", {
+    method: "POST",
+    headers,
+    body: form,
+  }, 20000);
+}
+
+async function getDocAiJobStatus(jobId) {
+  return sarvamFetch(`/doc-ai/v1/job/${encodeURIComponent(jobId)}/status`, {
+    method: "GET",
+  }, 10000);
+}
+
+async function getDocAiJobResults(jobId) {
+  return sarvamFetch(`/doc-ai/v1/job/${encodeURIComponent(jobId)}/results`, {
+    method: "GET",
+  }, 15000);
+}
+
+/**
+ * Managed Agents (different base URL and auth headers!):
+ * Base URL: https://chat.sarvamclaw.sarvam.ai
+ * Headers: Authorization: Bearer <key>, X-Panja-Origin: managed_agents
+ */
+async function managedAgentFetch(endpointPath, options = {}, timeoutMs = 15000) {
+  const { sarvam } = getConfig();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${sarvam.managedAgentsBaseUrl}${endpointPath}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${sarvam.apiKey}`,
+        "X-Panja-Origin": "managed_agents",
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      },
+    });
+    if (!response.ok) {
+      const err = new Error(`Managed Agent request failed (${response.status})`);
+      err.status = response.status;
+      throw err;
+    }
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function createManagedAgentSession(agentId) {
+  const res = await managedAgentFetch("/v1/conversations", {
+    method: "POST",
+    body: JSON.stringify({ agentId }),
+  });
+  return res.json();
+}
+
+async function sendManagedAgentMessage({ sessionId, agentId, messageId, text }) {
+  const res = await managedAgentFetch("/v1/responses", {
+    method: "POST",
+    body: JSON.stringify({
+      id: sessionId,
+      agentId,
+      message: {
+        id: messageId,
+        role: "user",
+        parts: [{ type: "text", text }],
+      },
+    }),
+  }, 25000);
+  return res.text();
+}
+
 module.exports = {
   transcribeAudio,
   chatCompletion,
   decisionCheck,
   analyzeEquipmentImage,
   synthesizeSpeech,
+  translateText,
+  dictateAudioClip,
+  submitDocAiExtract,
+  getDocAiJobStatus,
+  getDocAiJobResults,
+  createManagedAgentSession,
+  sendManagedAgentMessage,
   cleanMimeType,
 };

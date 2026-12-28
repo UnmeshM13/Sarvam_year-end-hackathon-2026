@@ -4,6 +4,7 @@ const {
   PRICE_ESTIMATE_DATE,
 } = require("../data/indianProteinFoods");
 const { chatCompletion } = require("./sarvam/client");
+const { translatePreservingNumbers } = require("./translationService");
 
 const MEDICAL_OR_EATING_CONCERN_PATTERN =
   /\b(diabetes|diabetic|kidney|renal|liver|thyroid|pcos|pregnant|pregnancy|eating disorder|anorexia|bulimia|binge|purging|starv|underweight)\b/i;
@@ -287,7 +288,13 @@ function validateDietExplanation(rawText, plan, hideCalories) {
 async function explainBudgetDietPlan(plan, language = "en", { chatFn = chatCompletion } = {}) {
   const fallback = buildTemplateDietExplanation(plan);
   if (!plan || plan.items.length === 0) {
-    return { text: fallback, source: "template" };
+    if (language !== "en" && language !== "en-IN") {
+    const tr = await translatePreservingNumbers(fallback, language);
+    if (tr.translated) {
+      return { text: tr.text, source: `template+${tr.model}` };
+    }
+  }
+  return { text: fallback, source: "template" };
   }
 
   const langName = getLanguageDisplayName(language);
@@ -331,6 +338,12 @@ async function explainBudgetDietPlan(plan, language = "en", { chatFn = chatCompl
     // Deterministic template fallback
   }
 
+  if (language !== "en" && language !== "en-IN") {
+    const tr = await translatePreservingNumbers(fallback, language);
+    if (tr.translated) {
+      return { text: tr.text, source: `template+${tr.model}` };
+    }
+  }
   return { text: fallback, source: "template" };
 }
 

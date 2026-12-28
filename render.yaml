@@ -41,3 +41,14 @@ services:
         value: aparna_en_companion
       - key: SARVAM_VISION_MODEL
         value: gemma4
+      # Optional Sarvam features (missing values disable each feature safely)
+      - key: SARVAM_TRANSLATE_ENABLED
+        sync: false
+      - key: SARVAM_DICTATE_ENABLED
+        sync: false
+      - key: SARVAM_DOC_AI_ENABLED
+        sync: false
+      - key: SARVAM_MANAGED_AGENTS_BASE_URL
+        value: https://chat.sarvamclaw.sarvam.ai
+      - key: SARVAM_WEEKLY_AGENT_ID
+        sync: false

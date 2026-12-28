@@ -14,6 +14,9 @@ const scanController = require("../controllers/scanController");
 const consistencyController = require("../controllers/consistencyController");
 const dietController = require("../controllers/dietController");
 const reminderController = require("../controllers/reminderController");
+const journalController = require("../controllers/journalController");
+const physioController = require("../controllers/physioController");
+const checkinController = require("../controllers/checkinController");
 
 const router = express.Router();
 
@@ -29,6 +32,14 @@ const imageUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024, // 5 MB limit; photos are never stored
+    files: 1,
+  },
+});
+
+const docUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB limit; physio notes are never stored
     files: 1,
   },
 });
@@ -126,5 +137,34 @@ router.post("/reminders/phone/request-otp", requireAuth, requireRole("user", "ad
 router.post("/reminders/phone/verify-otp", requireAuth, requireRole("user", "admin"), authLimiter, reminderController.verifyPhoneOtp);
 router.post("/reminders/voice-webhook", requireAuth, requireRole("user", "admin"), reminderController.handleVoiceWebhook);
 router.post("/internal/reminders/sweep", reminderController.runReminderSweep);
+
+// Dictate: post-workout journal (keeps Saaras for commands)
+router.post(
+  "/workouts/:id/journal/dictate",
+  requireAuth,
+  requireRole("user", "admin"),
+  aiLimiter,
+  audioUpload.single("audio"),
+  journalController.dictateJournal
+);
+router.put("/workouts/:id/journal", requireAuth, requireRole("user", "admin"), journalController.saveJournal);
+
+// Document AI: physio note extraction (in-memory only, explicit consent, additive restrictions)
+router.get("/physio/restrictions", requireAuth, requireRole("user", "admin"), physioController.getPhysioRestrictions);
+router.post(
+  "/physio/extract",
+  requireAuth,
+  requireRole("user", "admin"),
+  aiLimiter,
+  docUpload.single("file"),
+  physioController.extractPhysioNote
+);
+router.put("/physio/restrictions", requireAuth, requireRole("user", "admin"), physioController.confirmPhysioRestrictions);
+router.delete("/physio/restrictions/:id", requireAuth, requireRole("user", "admin"), physioController.deletePhysioRestriction);
+
+// Weekly check-in agent (Sarvam Managed Agents, opt-in, anonymized stats only)
+router.get("/checkin/status", requireAuth, requireRole("user", "admin"), checkinController.getCheckinStatus);
+router.put("/checkin/opt-in", requireAuth, requireRole("user", "admin"), checkinController.updateCheckinOptIn);
+router.post("/checkin/weekly", requireAuth, requireRole("user", "admin"), aiLimiter, checkinController.runWeeklyCheckin);
 
 module.exports = router;

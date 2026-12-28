@@ -45,6 +45,16 @@ const envSchema = z
     FRONTEND_URL: z.string().optional(),
     PORT: z.coerce.number().int().min(1).max(65535),
     NODE_ENV: z.enum(["development", "test", "production"]).optional().default("development"),
+    // Optional feature flags / overrides (missing values disable the feature, never block startup)
+    SARVAM_TRANSLATE_ENABLED: z.string().optional(),
+    SARVAM_TRANSLATE_MODEL: z.string().optional(),
+    SARVAM_TRANSLATE_FALLBACK_MODEL: z.string().optional(),
+    SARVAM_DICTATE_ENABLED: z.string().optional(),
+    SARVAM_DICTATE_MODEL: z.string().optional(),
+    SARVAM_DOC_AI_ENABLED: z.string().optional(),
+    SARVAM_DUBBING_ENABLED: z.string().optional(),
+    SARVAM_MANAGED_AGENTS_BASE_URL: z.string().url().optional(),
+    SARVAM_WEEKLY_AGENT_ID: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     const rawOrigin = data.FRONTEND_ORIGIN || data.FRONTEND_URL;
@@ -167,6 +177,15 @@ function loadConfig(envSource = process.env, { loadFile = true } = {}) {
       ttsClipModel: data.SARVAM_TTS_CLIP_MODEL,
       ttsClipVoice: data.SARVAM_TTS_CLIP_VOICE,
       visionModel: data.SARVAM_VISION_MODEL,
+      translateEnabled: String(data.SARVAM_TRANSLATE_ENABLED || "").toLowerCase() === "true" || Boolean(data.SARVAM_TRANSLATE_MODEL),
+      translateModel: (data.SARVAM_TRANSLATE_MODEL || "mayura:v1").trim(),
+      translateFallbackModel: (data.SARVAM_TRANSLATE_FALLBACK_MODEL || "sarvam-translate:v1").trim(),
+      dictateEnabled: String(data.SARVAM_DICTATE_ENABLED || "").toLowerCase() === "true" || Boolean(data.SARVAM_DICTATE_MODEL),
+      dictateModel: (data.SARVAM_DICTATE_MODEL || "").trim() || null,
+      docAiEnabled: String(data.SARVAM_DOC_AI_ENABLED || "").toLowerCase() === "true",
+      dubbingEnabled: String(data.SARVAM_DUBBING_ENABLED || "").toLowerCase() === "true",
+      managedAgentsBaseUrl: (data.SARVAM_MANAGED_AGENTS_BASE_URL || "https://chat.sarvamclaw.sarvam.ai").replace(/\/+$/, ""),
+      weeklyAgentId: (data.SARVAM_WEEKLY_AGENT_ID || "").trim() || null,
     }),
   });
 }

@@ -71,6 +71,21 @@ const profileSchema = new mongoose.Schema(
       otpCodeHash: { type: String, default: null },
       otpExpiresAt: { type: Date, default: null },
     },
+    physioRestrictions: {
+      type: [
+        {
+          id: { type: String, required: true },
+          area: { type: String, default: null },
+          movementToAvoid: { type: String, required: true },
+          confirmedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+    weeklyCheckinOptIn: {
+      type: Boolean,
+      default: false,
+    },
   },
   { _id: false }
 );

@@ -27,7 +27,7 @@ const planRequestSchema = z.object({
     )
     .max(20)
     .optional(),
-  goal: z.enum(["strength", "muscle", "fat_loss", "fitness", "general"]).optional(),
+  goal: z.enum(["fat_loss", "recomposition", "muscle", "strength", "fitness", "general"]).optional(),
   dietPref: z.enum(["veg", "non_veg", "eggetarian", "vegan", "any"]).optional(),
   save: z.boolean().optional().default(true),
 });
@@ -116,6 +116,13 @@ async function generatePlan(req, res, next) {
     const dietPref = parsed.data.dietPref || profile.dietPref || "any";
     const hideCalories = Boolean(profile.hideCalories || safety.hideCalories);
 
+    // Confirmed physio restrictions can only ADD restrictions, never remove or weaken safety rules.
+    const confirmedPhysio = Array.isArray(profile.physioRestrictions)
+      ? profile.physioRestrictions
+      : [];
+    const physioAreas = confirmedPhysio.map((r) => r.area).filter(Boolean);
+    const mergedMildPainAreas = Array.from(new Set([...(safety.affectedAreas || []), ...physioAreas]));
+
     // 3. Deterministic code decides time, rest, sets, allowed exercises, and progression loads
     const plan = buildWorkoutPlan({
       exercises,
@@ -124,12 +131,17 @@ async function generatePlan(req, res, next) {
       equipment,
       unavailableEquipment: parsed.data.unavailableEquipment || [],
       goal,
-      mildPainAreas: safety.affectedAreas || [],
+      mildPainAreas: mergedMildPainAreas,
       comebackDaysAway,
       dietPref,
       hideCalories,
       progressionByExercise,
     });
+
+    if (confirmedPhysio.length > 0) {
+      const physioNotes = confirmedPhysio.map((r) => `Physio restriction: avoid ${r.movementToAvoid}.`);
+      plan.modifications = Array.from(new Set([...(plan.modifications || []), ...physioNotes]));
+    }
 
     // 4. Optional short Sarvam explanation validated with zod; falls back silently
     try {

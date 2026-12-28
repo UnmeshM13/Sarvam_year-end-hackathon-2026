@@ -2,6 +2,7 @@ const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const User = require("../models/User");
 const { chatCompletion } = require("./sarvam/client");
+const { translatePreservingNumbers } = require("./translationService");
 
 function roundOneDecimal(val) {
   return Math.round(Number(val || 0) * 10) / 10;
@@ -298,10 +299,21 @@ async function computeAndAttachWorkoutProgress(workout, userId, options = {}) {
   const language = user?.profile?.language || "en";
   const note = await generateProgressNoteText(stats, language, options);
 
+  // If template fallback was used and user wants a non-English language, optionally translate preserving numbers.
+  let finalText = note.text;
+  let finalSource = note.source;
+  if (note.source === "template" && language !== "en" && language !== "en-IN") {
+    const tr = await translatePreservingNumbers(note.text, language, options);
+    if (tr.translated) {
+      finalText = tr.text;
+      finalSource = `template+${tr.model}`;
+    }
+  }
+
   workout.progressStats = stats;
   workout.progressNote = {
-    text: note.text,
-    source: note.source,
+    text: finalText,
+    source: finalSource,
     language,
     updatedAt: new Date(),
   };
