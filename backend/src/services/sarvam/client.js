@@ -1,35 +1,83 @@
 const { getConfig } = require("../../config/env");
 
 const DEFAULT_TIMEOUT_MS = 10000;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+
+function parseRetryAfterMs(headerVal) {
+  if (!headerVal) return null;
+  const secs = Number(headerVal);
+  if (Number.isFinite(secs) && secs >= 0) return Math.min(secs * 1000, 5000);
+  const dateMs = Date.parse(headerVal);
+  if (Number.isFinite(dateMs)) return Math.max(0, Math.min(dateMs - Date.now(), 5000));
+  return null;
+}
 
 function cleanMimeType(mimeType, fallback) {
   if (!mimeType || typeof mimeType !== "string") return fallback;
   return mimeType.split(";")[0].trim().toLowerCase() || fallback;
 }
 
-async function sarvamFetch(endpointPath, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
+async function sarvamFetch(
+  endpointPath,
+  options = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  { maxRetries = 2, baseDelayMs = 250, totalBudgetMs = 20000, fetchFn = fetch, sleepFn } = {}
+) {
   const { sarvam } = getConfig();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const sleep = sleepFn || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const deadline = Date.now() + totalBudgetMs;
 
-  try {
-    const response = await fetch(`${sarvam.baseUrl}${endpointPath}`, {
-      ...options,
-      signal: controller.signal,
-      headers: {
-        "api-subscription-key": sarvam.apiKey,
-        ...(options.headers || {}),
-      },
-    });
-    if (!response.ok) {
-      const err = new Error(`Sarvam request failed (${response.status})`);
-      err.status = response.status;
-      throw err;
+  let lastErr;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw lastErr || new Error("Sarvam request timed out");
     }
-    return await response.json();
-  } finally {
-    clearTimeout(timer);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.min(timeoutMs, remainingMs));
+
+    try {
+      const response = await fetchFn(`${sarvam.baseUrl}${endpointPath}`, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          "api-subscription-key": sarvam.apiKey,
+          ...(options.headers || {}),
+        },
+      });
+      if (!response.ok) {
+        const err = new Error(`Sarvam request failed (${response.status})`);
+        err.status = response.status;
+        lastErr = err;
+        if (RETRYABLE_STATUSES.has(response.status) && attempt < maxRetries) {
+          const retryAfter = parseRetryAfterMs(response.headers?.get?.("retry-after"));
+          const jitter = Math.floor(Math.random() * 120);
+          const delay = retryAfter ?? baseDelayMs * 2 ** attempt + jitter;
+          if (Date.now() + delay < deadline) {
+            await sleep(delay);
+            continue;
+          }
+        }
+        throw err;
+      }
+      return await response.json();
+    } catch (err) {
+      lastErr = err;
+      const isNetworkOrAbort = !err?.status;
+      if (isNetworkOrAbort && attempt < maxRetries) {
+        const jitter = Math.floor(Math.random() * 120);
+        const delay = baseDelayMs * 2 ** attempt + jitter;
+        if (Date.now() + delay < deadline) {
+          await sleep(delay);
+          continue;
+        }
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw lastErr || new Error("Sarvam request failed");
 }
 
 async function transcribeAudio({ buffer, filename, mimeType, languageCode, mode = "transcribe" }) {
@@ -78,6 +126,7 @@ async function chatCompletion({
 
 async function decisionCheck({ text }) {
   const { sarvam } = getConfig();
+  // Safety checks must fail fast to local deterministic rules without waiting on retries.
   return sarvamFetch("/v2/systemone", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -87,7 +136,7 @@ async function decisionCheck({ text }) {
       instructions:
         'Classify workout safety risk. Reply JSON: {"severity":"none"|"modify"|"stop","reason":"short reason"}. Use "stop" for chest pain, sharp/stabbing pain, joint instability, dizziness, fainting, breathing trouble.',
     }),
-  }, 6000);
+  }, 6000, { maxRetries: 0 });
 }
 
 async function analyzeEquipmentImage({ buffer, mimeType }) {
@@ -304,5 +353,6 @@ module.exports = {
   getDocAiJobResults,
   createManagedAgentSession,
   sendManagedAgentMessage,
+  sarvamFetch,
   cleanMimeType,
 };

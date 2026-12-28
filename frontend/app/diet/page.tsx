@@ -163,9 +163,12 @@ export default function DietPage() {
           payload[f.id] = null;
         } else {
           const num = Number(raw);
-          if (Number.isFinite(num) && num > 0) {
-            payload[f.id] = num;
+          if (!Number.isFinite(num) || num <= 0 || num > 10000) {
+            setError(`Invalid price for ${f.name}. Enter a number between ₹1 and ₹10,000.`);
+            setSavingPrices(false);
+            return;
           }
+          payload[f.id] = num;
         }
       }
       await apiFetch("/api/diet/prices", {

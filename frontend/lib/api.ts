@@ -246,46 +246,102 @@ export class ApiError extends Error {
   }
 }
 
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function parseRetryAfterMs(headerVal: string | null): number | null {
+  if (!headerVal) return null;
+  const secs = Number(headerVal);
+  if (Number.isFinite(secs) && secs >= 0) return Math.min(secs * 1000, 5000);
+  const dateMs = Date.parse(headerVal);
+  if (Number.isFinite(dateMs)) return Math.max(0, Math.min(dateMs - Date.now(), 5000));
+  return null;
+}
+
+export interface ApiFetchOptions extends RequestInit {
+  /** Explicitly allow bounded retries on non-GET idempotent requests */
+  idempotent?: boolean;
+  /** Override max retries (capped at 2) */
+  maxRetries?: number;
+  /** Override base backoff delay in ms (for tests) */
+  baseDelayMs?: number;
+  /** Total time budget across attempts in ms */
+  totalBudgetMs?: number;
+}
+
 export async function apiFetch<T = unknown>(
   path: string,
-  options: RequestInit = {}
+  options: ApiFetchOptions = {}
 ): Promise<T> {
+  const {
+    idempotent = false,
+    maxRetries: requestedRetries,
+    baseDelayMs = 250,
+    totalBudgetMs = 15000,
+    ...fetchOpts
+  } = options;
+
+  const method = (fetchOpts.method || "GET").toUpperCase();
+  const canRetry = SAFE_METHODS.has(method) || idempotent;
+  const maxRetries = canRetry ? Math.min(requestedRetries ?? 2, 2) : 0;
+  const deadline = Date.now() + totalBudgetMs;
+
   const headers: Record<string, string> = {
-    ...(options.headers as Record<string, string> | undefined),
+    ...(fetchOpts.headers as Record<string, string> | undefined),
   };
-  if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+  if (fetchOpts.body && !(fetchOpts.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 
-  let res: Response;
-  try {
-    res = await fetch(path, {
-      ...options,
-      headers,
-      credentials: "include",
-    });
-  } catch {
-    throw new ApiError("Cannot reach server. Check your internet connection and try again.", 0);
-  }
-
-  const text = await res.text();
-  let data: any = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-
-  if (!res.ok) {
-    if (res.status === 429) {
-      throw new ApiError(
-        data?.error || "Too many requests right now. Please wait a moment and try again.",
-        429
-      );
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    let res: Response;
+    try {
+      res = await fetch(path, {
+        ...fetchOpts,
+        headers,
+        credentials: "include",
+      });
+    } catch {
+      if (attempt < maxRetries) {
+        const delay = baseDelayMs * 2 ** attempt + Math.floor(Math.random() * 100);
+        if (Date.now() + delay < deadline) {
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+      }
+      throw new ApiError("Cannot reach server. Check your internet connection and try again.", 0);
     }
-    throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
+
+    if (!res.ok && RETRYABLE_STATUSES.has(res.status) && attempt < maxRetries) {
+      const retryAfter = parseRetryAfterMs(res.headers.get("retry-after"));
+      const delay = retryAfter ?? baseDelayMs * 2 ** attempt + Math.floor(Math.random() * 100);
+      if (Date.now() + delay < deadline) {
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+    }
+
+    const text = await res.text();
+    let data: any = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!res.ok) {
+      if (res.status === 429) {
+        throw new ApiError(
+          data?.error || "Too many requests right now. Please wait a moment and try again.",
+          429
+        );
+      }
+      throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
+    }
+    return data as T;
   }
-  return data as T;
+
+  throw new ApiError("Cannot reach server. Check your internet connection and try again.", 0);
 }
 
 export const EQUIPMENT_OPTIONS = [

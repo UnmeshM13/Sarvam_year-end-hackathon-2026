@@ -14,7 +14,26 @@ const {
 const VALID_FOOD_IDS = new Set(INDIAN_PROTEIN_FOODS.map((f) => f.id));
 
 const updatePricesSchema = z.object({
-  prices: z.record(z.string(), z.number().positive().max(10000).nullable()),
+  prices: z
+    .record(z.string().min(1).max(60), z.number().finite().positive().max(10000).nullable())
+    .superRefine((obj, ctx) => {
+      const keys = Object.keys(obj);
+      if (keys.length > 30) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Too many food price entries",
+        });
+      }
+      for (const k of keys) {
+        if (!VALID_FOOD_IDS.has(k)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [k],
+            message: `Unknown food ID: ${k}`,
+          });
+        }
+      }
+    }),
 });
 
 const dietPlanRequestSchema = z.object({
@@ -69,7 +88,10 @@ async function updateLocalPrices(req, res, next) {
   try {
     const parsed = updatePricesSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: "Invalid local price values" });
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || "Invalid local price values",
+        details: parsed.error.issues.map((i) => i.message),
+      });
     }
 
     const user = await User.findById(req.user.id);
