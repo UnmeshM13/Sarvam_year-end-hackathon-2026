@@ -35,6 +35,16 @@ import {
   undoSavedCameraSet,
   type PendingCameraSave,
 } from "@/lib/vision/autoSave";
+import {
+  canPlaySpeechResponse,
+  cancelCoachSpeech,
+  createCoachSpeechState,
+  decideCoachSpeech,
+  markSpeechEnded,
+  markSpeechFailed,
+  markSpeechStarted,
+  type CoachSpeechPriority,
+} from "@/lib/vision/coachSpeech";
 import type { RepEngineState } from "@/lib/vision/types";
 
 interface ScanItem {
@@ -98,8 +108,8 @@ export default function ScanPage() {
   const voiceCoachRef = useRef(true);
   const { language: userLanguage, setLanguage: setGlobalLanguage, copy } = useLanguage();
   const userLanguageRef = useRef(userLanguage);
-  const lastSpokenAtRef = useRef(0);
-  const lastSpokenCueRef = useRef("");
+  const speechStateRef = useRef(createCoachSpeechState());
+  const speechAbortRef = useRef<AbortController | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -128,35 +138,103 @@ export default function ScanPage() {
     gearTargetRef.current = gearTarget;
   }, [gearTarget]);
 
-  async function speakCoachCue(text: string, cueId: string) {
+  function stopCoachAudio(options: { resetCooldowns?: boolean } = {}) {
+    speechStateRef.current = cancelCoachSpeech(speechStateRef.current, options);
+    if (speechAbortRef.current) {
+      speechAbortRef.current.abort();
+      speechAbortRef.current = null;
+    }
+    if (audioRef.current) {
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+  }
+
+  async function speakCoachCue(
+    text: string,
+    cueId: string,
+    priority: CoachSpeechPriority
+  ) {
     if (!voiceCoachRef.current) return;
     const langOpt = getLanguageOption(userLanguageRef.current);
     if (!langOpt.bulbulSupported || !langOpt.ttsCode) return;
-    const now = Date.now();
-    if (now - lastSpokenAtRef.current < 4500) return;
-    if (cueId === lastSpokenCueRef.current && now - lastSpokenAtRef.current < 9000) return;
 
-    lastSpokenAtRef.current = now;
-    lastSpokenCueRef.current = cueId;
+    const decision = decideCoachSpeech(speechStateRef.current, {
+      priority,
+      cueId,
+      now: Date.now(),
+    });
+    if (!decision.speak) return;
+
+    speechStateRef.current = decision.nextState;
+    const generation = decision.generation;
+
+    if (decision.interrupt) {
+      if (speechAbortRef.current) {
+        speechAbortRef.current.abort();
+        speechAbortRef.current = null;
+      }
+      if (audioRef.current) {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    }
+
+    const abortController = new AbortController();
+    speechAbortRef.current = abortController;
+
     try {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
+        signal: abortController.signal,
         body: JSON.stringify({ text, languageCode: langOpt.ttsCode }),
       });
-      if (!res.ok) return;
+      if (!canPlaySpeechResponse(speechStateRef.current, generation)) return;
+      if (!res.ok) {
+        speechStateRef.current = markSpeechFailed(speechStateRef.current, generation);
+        return;
+      }
       const data = await res.json().catch(() => null);
+      if (!canPlaySpeechResponse(speechStateRef.current, generation)) return;
       const b64 = data?.audios?.[0];
-      if (!b64) return;
+      if (!b64) {
+        speechStateRef.current = markSpeechFailed(speechStateRef.current, generation);
+        return;
+      }
       if (audioRef.current) {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
         audioRef.current.pause();
       }
       const audio = new Audio(`data:audio/wav;base64,${b64}`);
       audioRef.current = audio;
-      await audio.play().catch(() => {});
+      audio.onended = () => {
+        speechStateRef.current = markSpeechEnded(speechStateRef.current, generation);
+        if (audioRef.current === audio) audioRef.current = null;
+      };
+      audio.onerror = () => {
+        speechStateRef.current = markSpeechFailed(speechStateRef.current, generation);
+        if (audioRef.current === audio) audioRef.current = null;
+      };
+      speechStateRef.current = markSpeechStarted(
+        speechStateRef.current,
+        generation,
+        Date.now()
+      );
+      await audio.play();
     } catch {
-      // Visual posture cue remains active even offline
+      speechStateRef.current = markSpeechFailed(speechStateRef.current, generation);
+      // Visual posture cue remains active even offline or when aborted
+    } finally {
+      if (speechAbortRef.current === abortController) {
+        speechAbortRef.current = null;
+      }
     }
   }
 
@@ -196,6 +274,7 @@ export default function ScanPage() {
       .catch(() => {});
 
     return () => {
+      stopCoachAudio({ resetCooldowns: true });
       controllerRef.current?.stop();
     };
   }, []);
@@ -278,7 +357,7 @@ export default function ScanPage() {
         onRepCompleted: (count) => {
           const repSpeech = resolveRepSpokenText(count, userLanguageRef.current);
           if (repSpeech.shouldSpeak && repSpeech.text) {
-            speakCoachCue(repSpeech.text, `rep-${count}`);
+            void speakCoachCue(repSpeech.text, `rep-${count}`, "rep");
           }
         },
         onWarnCue: (_message, cueId) => {
@@ -286,7 +365,7 @@ export default function ScanPage() {
           if (!latestCue) return;
           const resolved = resolveCueForLanguage(latestCue, userLanguageRef.current);
           if (resolved.shouldSpeak && resolved.ttsText) {
-            speakCoachCue(resolved.ttsText, cueId);
+            void speakCoachCue(resolved.ttsText, cueId, "warn");
           }
         },
         onPoseFrame: (landmarks, aspectRatio) => {
@@ -307,6 +386,7 @@ export default function ScanPage() {
   function selectExercise(exerciseId: string) {
     const entry = EXERCISE_TRACKING_MAP[exerciseId];
     if (!entry) return;
+    stopCoachAudio({ resetCooldowns: true });
     setSelectedExerciseId(exerciseId);
     setSuggestion(null);
     setSavedMsg(null);
@@ -402,6 +482,7 @@ export default function ScanPage() {
   }
 
   function stopCamera() {
+    stopCoachAudio({ resetCooldowns: true });
     const active = controllerRef.current?.isActive();
     const lastState = controllerRef.current?.getState();
     controllerRef.current?.stop();

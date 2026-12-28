@@ -60,6 +60,7 @@ All Sarvam keys, base URLs, models, and voices live strictly on the backend (`ba
   - **Active & tested:** English (`en-IN`), Hindi (`hi-IN`), Hinglish (`hinglish`), Tamil (`ta-IN`), Bengali (`bn-IN`), Marathi (`mr-IN`).
   - **Other languages:** Voice commands are gated off, a "voice safety unavailable" notice is shown, and a visible **Stop** button stays on screen.
 - **Pre-written Safety Messages:** Stored in `frontend/lib/languages.ts` (never live-translated).
+- **Spoken Camera Form Cues & Rep Announcements:** Spoken cues are enabled for **English (`en-IN`)**, **Hindi (`hi-IN`)**, **Hinglish (`hinglish`)**, **Tamil (`ta-IN`)**, **Bengali (`bn-IN`)**, and **Marathi (`mr-IN`)** (*Tamil, Bengali, and Marathi phrasing is pending native-speaker review*). Other languages show English text on screen with audio muted.
 - **Safety Phrases for Native-Speaker Review:**
   - **Hindi / Hinglish:** `सीने में दर्द` / `seene mein dard`, `तेज़ दर्द` / `tez dard`, `चक्कर` / `chakkar aa raha hai`, `उतर गया` / `लचक गया`, `सांस नहीं`
   - **Tamil (`ta-IN`):** `நெஞ்சு வலி` / `nenjil vali` / `chest la vali`, `கடுமையான வலி` / `kuthum vali`, `மூட்டு விலகியது` / `muttu vilagiyathu`, `மயக்கம்` / `mayakkam` / `மூச்சு திணறல்`

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
+  CUE_TRANSLATION_LANGUAGES,
   LANGUAGE_OPTIONS,
+  REVIEWED_CUE_TRANSLATIONS,
   getLanguageOption,
   isBulbulSupported,
   isVoiceSafetyVerified,
@@ -49,7 +51,7 @@ describe("Phase 4: Languages & voice safety gating", () => {
     expect(getReviewedSafetyCopy("gu-IN").voiceSafetyUnavailable).toMatch(/Stop button/i);
   });
 
-  it("Bug 2: speaks reviewed form cues and falls back to silent English when unreviewed", () => {
+  it("Bug 2: speaks form cues for all six supported languages and falls back to silent English otherwise", () => {
     const cue = {
       id: "forward_lean",
       message: "Keep your chest up — avoid leaning too far forward.",
@@ -62,15 +64,60 @@ describe("Phase 4: Languages & voice safety gating", () => {
     expect(hi.ttsLanguageCode).toBe("hi-IN");
     expect(hi.displayText).toMatch(/सीना ऊपर/);
 
-    // Tamil has Bulbul TTS, but NO reviewed form cue translations yet -> show English, do NOT speak
     const ta = resolveCueForLanguage(cue, "ta-IN");
-    expect(ta.hasReviewedTranslation).toBe(false);
-    expect(ta.displayText).toBe(cue.message);
-    expect(ta.shouldSpeak).toBe(false);
-    expect(ta.ttsText).toBeNull();
-    expect(ta.ttsLanguageCode).toBeNull();
+    expect(ta.hasReviewedTranslation).toBe(true);
+    expect(ta.shouldSpeak).toBe(true);
+    expect(ta.ttsLanguageCode).toBe("ta-IN");
+    expect(ta.displayText).toBe(REVIEWED_CUE_TRANSLATIONS.forward_lean["ta-IN"]);
 
-    expect(resolveRepSpokenText(3, "ta-IN").shouldSpeak).toBe(false);
+    const bn = resolveCueForLanguage(cue, "bn-IN");
+    expect(bn.hasReviewedTranslation).toBe(true);
+    expect(bn.shouldSpeak).toBe(true);
+    expect(bn.ttsLanguageCode).toBe("bn-IN");
+    expect(bn.displayText).toBe(REVIEWED_CUE_TRANSLATIONS.forward_lean["bn-IN"]);
+
+    const mr = resolveCueForLanguage(cue, "mr-IN");
+    expect(mr.hasReviewedTranslation).toBe(true);
+    expect(mr.shouldSpeak).toBe(true);
+    expect(mr.ttsLanguageCode).toBe("mr-IN");
+    expect(mr.displayText).toBe(REVIEWED_CUE_TRANSLATIONS.forward_lean["mr-IN"]);
+
+    // Gujarati has Bulbul TTS, but NO form cue translations -> show English, do NOT speak
+    const gu = resolveCueForLanguage(cue, "gu-IN");
+    expect(gu.hasReviewedTranslation).toBe(false);
+    expect(gu.displayText).toBe(cue.message);
+    expect(gu.shouldSpeak).toBe(false);
+    expect(gu.ttsText).toBeNull();
+    expect(gu.ttsLanguageCode).toBeNull();
+
+    expect(resolveRepSpokenText(3, "ta-IN")).toEqual({
+      shouldSpeak: true,
+      text: "நல்ல ரெப் 3",
+      languageCode: "ta-IN",
+    });
+    expect(resolveRepSpokenText(3, "bn-IN")).toEqual({
+      shouldSpeak: true,
+      text: "ভালো রেপ 3",
+      languageCode: "bn-IN",
+    });
+    expect(resolveRepSpokenText(3, "mr-IN")).toEqual({
+      shouldSpeak: true,
+      text: "चांगला रेप 3",
+      languageCode: "mr-IN",
+    });
     expect(resolveRepSpokenText(3, "hi-IN").shouldSpeak).toBe(true);
+    expect(resolveRepSpokenText(3, "gu-IN").shouldSpeak).toBe(false);
+  });
+
+  it("includes all six languages for every cue ID in REVIEWED_CUE_TRANSLATIONS", () => {
+    const cueIds = Object.keys(REVIEWED_CUE_TRANSLATIONS);
+    expect(cueIds.length).toBeGreaterThan(0);
+    for (const cueId of cueIds) {
+      const entry = REVIEWED_CUE_TRANSLATIONS[cueId];
+      for (const lang of CUE_TRANSLATION_LANGUAGES) {
+        expect(entry[lang], `missing ${lang} translation for ${cueId}`).toBeTruthy();
+        expect(typeof entry[lang]).toBe("string");
+      }
+    }
   });
 });

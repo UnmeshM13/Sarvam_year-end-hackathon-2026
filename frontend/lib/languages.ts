@@ -142,98 +142,167 @@ export function getReviewedSafetyCopy(code?: string | null): ReviewedSafetyCopy 
   };
 }
 
+export type CueTranslationLanguage =
+  | "en-IN"
+  | "hi-IN"
+  | "hinglish"
+  | "ta-IN"
+  | "bn-IN"
+  | "mr-IN";
+
+export const CUE_TRANSLATION_LANGUAGES: readonly CueTranslationLanguage[] = [
+  "en-IN",
+  "hi-IN",
+  "hinglish",
+  "ta-IN",
+  "bn-IN",
+  "mr-IN",
+];
+
 /**
- * Fixed, reviewed translations for camera form cues.
- * Only languages with reviewed entries here are spoken; others show English text and stay silent.
+ * Translations for camera form cues.
+ * Only languages with entries here are spoken; others show English text and stay silent.
+ * NOTE: ta-IN, bn-IN and mr-IN entries are pending native-speaker review.
  */
 export const REVIEWED_CUE_TRANSLATIONS: Record<
   string,
-  Partial<Record<"en-IN" | "hi-IN" | "hinglish", string>>
+  Partial<Record<CueTranslationLanguage, string>>
 > = {
   good: {
     "en-IN": "Good posture — keep moving smoothly.",
     "hi-IN": "सही पोस्चर है — आराम से रेप पूरा करें।",
     hinglish: "Sahi posture hai — aaram se rep poora karo.",
+    "ta-IN": "நல்ல நிலை — மெதுவாகத் தொடருங்கள்.",
+    "bn-IN": "ভালো ভঙ্গি — স্বাভাবিকভাবে চালিয়ে যান।",
+    "mr-IN": "चांगली पोझिशन आहे — आरामात सुरू ठेवा.",
   },
   shallow_depth: {
     "en-IN": "Go a bit deeper — bend closer to knee height before standing up.",
     "hi-IN": "थोड़ा और नीचे जाएं, फिर खड़े हों।",
     hinglish: "Thoda aur neeche jaao, phir khade ho.",
+    "ta-IN": "இன்னும் கொஞ்சம் கீழே போய், பிறகு எழுந்திருங்கள்.",
+    "bn-IN": "আরও একটু নিচে নামুন, তারপর দাঁড়ান।",
+    "mr-IN": "थोडे अजून खाली जा, मग वर उठा.",
   },
   forward_lean: {
     "en-IN": "Keep your chest up — avoid leaning too far forward.",
     "hi-IN": "सीना ऊपर रखें — ज़्यादा आगे न झुकें।",
     hinglish: "Seena upar rakho — zyada aage mat jhuko.",
+    "ta-IN": "மார்பை நிமிர்த்தி வையுங்கள் — முன்னால் அதிகம் சாயாதீர்கள்.",
+    "bn-IN": "বুক সোজা রাখুন — সামনে বেশি ঝুঁকবেন না।",
+    "mr-IN": "छाती वर ठेवा — पुढे जास्त झुकू नका.",
   },
   knee_cave: {
     "en-IN": "Push your knees gently outward over your toes.",
     "hi-IN": "घुटने बाहर की तरफ रखें, अंदर न गिरने दें।",
     hinglish: "Ghutne bahar ki taraf rakho, andar mat girne do.",
+    "ta-IN": "முழங்கால்களை வெளியே தள்ளுங்கள் — உள்ளே வளைக்காதீர்கள்.",
+    "bn-IN": "হাঁটু দুটো বাইরের দিকে রাখুন — ভেতরে ঢুকতে দেবেন না।",
+    "mr-IN": "गुडघे बाहेरच्या दिशेला ठेवा — आत झुकू देऊ नका.",
   },
   uneven_hips: {
     "en-IN": "Keep both hips level and share weight evenly on both feet.",
     "hi-IN": "दोनों पैरों पर बराबर वज़न रखें।",
     hinglish: "Dono pairon par barabar wazan rakho.",
+    "ta-IN": "இரு கால்களிலும் எடையை சமமாக வையுங்கள்.",
+    "bn-IN": "দুই পায়ে সমান ভর রাখুন।",
+    "mr-IN": "दोन्ही पायांवर समान वजन ठेवा.",
   },
   shallow_lunge: {
     "en-IN": "Lower your back knee gently closer to the floor.",
     "hi-IN": "पिछला घुटना थोड़ा और नीचे लाएं।",
     hinglish: "Pichla ghutna thoda aur neeche lao.",
+    "ta-IN": "பின் முழங்காலை இன்னும் கொஞ்சம் கீழே கொண்டு வாருங்கள்.",
+    "bn-IN": "পেছনের হাঁটু আরও একটু নিচে নামান।",
+    "mr-IN": "मागचा गुडघा थोडा अजून खाली आणा.",
   },
   lunge_lean: {
     "en-IN": "Keep your torso tall instead of leaning over the front knee.",
     "hi-IN": "कमर सीधी रखें, आगे न झुकें।",
     hinglish: "Seena seedha rakho, aage mat jhuko.",
+    "ta-IN": "முதுகை நேராக வையுங்கள் — முன்னால் சாயாதீர்கள்.",
+    "bn-IN": "পিঠ সোজা রাখুন — সামনে ঝুঁকবেন না।",
+    "mr-IN": "पाठ सरळ ठेवा — पुढे झुकू नका.",
   },
   shallow_push: {
     "en-IN": "Bend elbows closer to 90 degrees for a full range rep.",
     "hi-IN": "कोहनी थोड़ा और मोड़ें, पूरा रेप करें।",
     hinglish: "Kohni thoda aur modo, full range mein jao.",
+    "ta-IN": "முழங்கையை இன்னும் மடித்து, முழுதாகச் செய்யுங்கள்.",
+    "bn-IN": "কনুই আরও একটু ভাঁজ করে পুরো রেপ করুন।",
+    "mr-IN": "कोपर थोडे अजून वाकवा, पूर्ण रेप करा.",
   },
   shallow_press: {
     "en-IN": "Press fully overhead without arching your lower back.",
     "hi-IN": "हाथ पूरा ऊपर ले जाएं, कमर न झुकाएं।",
     hinglish: "Haath poora upar le jao, kamar mat jhukao.",
+    "ta-IN": "கைகளை முழுதாக மேலே உயர்த்துங்கள் — இடுப்பை வளைக்காதீர்கள்.",
+    "bn-IN": "হাত পুরো ওপরে তুলুন — কোমর বাঁকাবেন না।",
+    "mr-IN": "हात पूर्ण वर न्या — कंबर वाकवू नका.",
   },
   shallow_row: {
     "en-IN": "Pull your elbow closer toward your ribs before extending.",
     "hi-IN": "कोहनी थोड़ा और पीछे खींचें।",
     hinglish: "Kohni thoda aur peeche kheencho.",
+    "ta-IN": "முழங்கையை இன்னும் பின்னால் இழுங்கள்.",
+    "bn-IN": "কনুই আরও একটু পেছনে টানুন।",
+    "mr-IN": "कोपर थोडे अजून मागे ओढा.",
   },
   shallow_pulldown: {
     "en-IN": "Drive elbows further down toward your sides.",
     "hi-IN": "कोहनी थोड़ा और नीचे लाएं।",
     hinglish: "Kohni thoda aur neeche lao.",
+    "ta-IN": "முழங்கைகளை இன்னும் கீழே கொண்டு வாருங்கள்.",
+    "bn-IN": "কনুই আরও একটু নিচে নামান।",
+    "mr-IN": "कोपर थोडे अजून खाली आणा.",
   },
   shallow_curl: {
     "en-IN": "Curl higher with elbows steady at your ribs.",
     "hi-IN": "हाथ पूरा ऊपर कर्ल करें, कोहनी स्थिर रखें।",
     hinglish: "Haath poora upar curl karo, kohni mat hilaao.",
+    "ta-IN": "முழங்கையை நகர்த்தாமல் கையை முழுதாக மேலே மடியுங்கள்.",
+    "bn-IN": "কনুই স্থির রেখে হাত পুরো ওপরে তুলুন।",
+    "mr-IN": "कोपर स्थिर ठेवून हात पूर्ण वर आणा.",
   },
   curl_swing: {
     "en-IN": "Avoid swinging your back — keep torso tall.",
     "hi-IN": "कमर न झुलाएं, सीधे खड़े रहें।",
     hinglish: "Kamar mat jhulaao, seedhe khade raho.",
+    "ta-IN": "உடலை ஆட்டாதீர்கள் — நேராக நில்லுங்கள்.",
+    "bn-IN": "শরীর দোলাবেন না — সোজা হয়ে দাঁড়ান।",
+    "mr-IN": "पाठ हलवू नका — सरळ उभे राहा.",
   },
   shallow_extension: {
     "en-IN": "Extend arms more fully while keeping upper arms steady.",
     "hi-IN": "कोहनी पूरी सीधी करें, ऊपरी बांह स्थिर रखें।",
     hinglish: "Kohni poori seedhi karo, upper arm steady rakho.",
+    "ta-IN": "மேல் கையை அசைக்காமல் கையை முழுதாக நீட்டுங்கள்.",
+    "bn-IN": "ওপরের হাত স্থির রেখে কনুই পুরো সোজা করুন।",
+    "mr-IN": "वरचा हात स्थिर ठेवून कोपर पूर्ण सरळ करा.",
   },
   shallow_raise: {
     "en-IN": "Lift smoothly up to shoulder height.",
     "hi-IN": "हाथ कंधे की ऊंचाई तक उठाएं।",
     hinglish: "Haath kandhe ki height tak uthao.",
+    "ta-IN": "தோள்பட்டை உயரம் வரை கையை உயர்த்துங்கள்.",
+    "bn-IN": "কাঁধের উচ্চতা পর্যন্ত হাত তুলুন।",
+    "mr-IN": "हात खांद्याच्या उंचीपर्यंत उचला.",
   },
   shallow_hinge: {
     "en-IN": "Push hips a bit further back with a flat back.",
     "hi-IN": "हिप्स थोड़ा और पीछे भेजें, पीठ सीधी रखें।",
     hinglish: "Hips thoda aur peeche bhejo, peeth seedhi rakho.",
+    "ta-IN": "முதுகை நேராக வைத்து, இடுப்பை இன்னும் பின்னால் தள்ளுங்கள்.",
+    "bn-IN": "পিঠ সোজা রেখে কোমর আরও একটু পেছনে নিন।",
+    "mr-IN": "पाठ सरळ ठेवून कंबर थोडी अजून मागे घ्या.",
   },
   plank_sag: {
     "en-IN": "Align hips with shoulders and ankles — avoid sagging or piking.",
     "hi-IN": "हिप्स को कंधों और एड़ियों की सीध में रखें।",
     hinglish: "Hips seedhi line mein lao — neeche ya upar mat hone do.",
+    "ta-IN": "இடுப்பை தோள்களும் கால்களும் ஒரே நேர்கோட்டில் வையுங்கள்.",
+    "bn-IN": "কোমর কাঁধ আর গোড়ালির সাথে সোজা লাইনে রাখুন।",
+    "mr-IN": "कंबर खांदे आणि टाचांशी एका सरळ रेषेत ठेवा.",
   },
 };
 
@@ -245,6 +314,8 @@ export interface ResolvedCueSpeech {
   ttsLanguageCode: string | null;
 }
 
+const CUE_LANG_SET = new Set<string>(CUE_TRANSLATION_LANGUAGES);
+
 export function resolveCueForLanguage(
   cue: { id: string; message: string; hinglish?: string; severity?: string },
   languageCode?: string | null
@@ -252,9 +323,8 @@ export function resolveCueForLanguage(
   const langOpt = getLanguageOption(languageCode);
   const reviewedMap = REVIEWED_CUE_TRANSLATIONS[cue.id];
   const reviewed =
-    reviewedMap &&
-    (langOpt.code === "en-IN" || langOpt.code === "hi-IN" || langOpt.code === "hinglish")
-      ? reviewedMap[langOpt.code]
+    reviewedMap && CUE_LANG_SET.has(langOpt.code)
+      ? reviewedMap[langOpt.code as CueTranslationLanguage]
       : undefined;
 
   if (reviewed) {
@@ -271,7 +341,7 @@ export function resolveCueForLanguage(
     };
   }
 
-  // No reviewed translation for this language -> show English text and do NOT speak it as that language
+  // No translation for this language -> show English text and do NOT speak it as that language
   return {
     displayText: cue.message,
     hasReviewedTranslation: false,
@@ -298,7 +368,16 @@ export function resolveRepSpokenText(
   if (langOpt.code === "en-IN") {
     return { shouldSpeak: true, text: `Good rep ${count}`, languageCode: langOpt.ttsCode };
   }
-  // No reviewed translation for this language -> do not speak English as that language
+  if (langOpt.code === "ta-IN") {
+    return { shouldSpeak: true, text: `நல்ல ரெப் ${count}`, languageCode: langOpt.ttsCode };
+  }
+  if (langOpt.code === "bn-IN") {
+    return { shouldSpeak: true, text: `ভালো রেপ ${count}`, languageCode: langOpt.ttsCode };
+  }
+  if (langOpt.code === "mr-IN") {
+    return { shouldSpeak: true, text: `चांगला रेप ${count}`, languageCode: langOpt.ttsCode };
+  }
+  // No translation for this language -> do not speak English as that language
   return { shouldSpeak: false, text: null, languageCode: null };
 }
 
