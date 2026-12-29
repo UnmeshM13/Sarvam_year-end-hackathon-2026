@@ -21,6 +21,8 @@ Most fitness apps assume fluent English typing, rigid 60-minute gym routines, an
 - **Budget Diet Plan & Supplements:** Computes Indian protein targets, costs, and totals from default estimates or private local price overrides (latest plan saved per user), respects `hideCalories`, and includes a food-first supplements guide.
 - **Offline-First Safety & 18+ Gate:** Deterministic safety rules stop workouts on chest pain, sharp/stabbing pain, joint instability, dizziness, or breathing trouble before any AI call, and cannot be overridden. Product routes enforce an 18+ check from the database.
 - **Dark & Light Themes:** Dark default with a Light mode toggle in Settings.
+- **Beta Feedback (write-only):** Signed-in non-demo users can send up to 500 characters of feedback from Settings (`POST /api/feedback`, rate-limited, never exposed via API).
+- **Feedback Triage CLI:** Run `node backend/scripts/summariseFeedback.js` to send anonymised feedback text (no names, emails, or user IDs) as untrusted data to Sarvam 105B and print a prioritised list of fixes.
 
 ## How It Builds a Fitness Habit
 

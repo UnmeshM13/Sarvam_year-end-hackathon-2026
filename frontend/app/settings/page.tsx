@@ -40,6 +40,10 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackBusy, setFeedbackBusy] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [feedbackErr, setFeedbackErr] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -631,6 +635,62 @@ export default function SettingsPage() {
       <Button fullWidth disabled={saving} onClick={handleSave}>
         {saving ? copy.common.saving : copy.settings.saveChangesBtn}
       </Button>
+
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="beta-feedback" className="text-[16px] font-semibold">
+            Send feedback
+          </label>
+          <span className="text-[12px] text-muted tabular-nums">
+            {feedbackText.length}/500
+          </span>
+        </div>
+        {user?.isDemo ? (
+          <p className="text-[13px] text-muted">
+            Demo accounts cannot submit feedback. Sign in with a personal account to share suggestions.
+          </p>
+        ) : (
+          <>
+            <textarea
+              id="beta-feedback"
+              rows={3}
+              maxLength={500}
+              value={feedbackText}
+              onChange={(e) => setFeedbackText(e.target.value)}
+              placeholder="Report a bug or suggest an improvement (max 500 chars)"
+              className="w-full rounded-[12px] border border-border bg-bg-deep p-3 text-[15px] text-foreground placeholder:text-subtle focus:border-primary focus:outline-none"
+            />
+            {feedbackMsg ? <Alert variant="success">{feedbackMsg}</Alert> : null}
+            {feedbackErr ? <Alert variant="danger">{feedbackErr}</Alert> : null}
+            <Button
+              variant="secondary"
+              fullWidth
+              disabled={feedbackBusy || !feedbackText.trim()}
+              onClick={async () => {
+                setFeedbackMsg(null);
+                setFeedbackErr(null);
+                setFeedbackBusy(true);
+                try {
+                  await apiFetch("/api/feedback", {
+                    method: "POST",
+                    body: JSON.stringify({ text: feedbackText.trim() }),
+                  });
+                  setFeedbackText("");
+                  setFeedbackMsg("Thanks — your feedback was saved.");
+                } catch (err) {
+                  setFeedbackErr(
+                    err instanceof ApiError ? err.message : "Could not send feedback right now."
+                  );
+                } finally {
+                  setFeedbackBusy(false);
+                }
+              }}
+            >
+              {feedbackBusy ? "Sending..." : "Send feedback"}
+            </Button>
+          </>
+        )}
+      </Card>
 
       <div className="space-y-2 pt-2">
         <Button fullWidth variant="secondary" onClick={handleLogout}>
