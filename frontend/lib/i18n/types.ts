@@ -94,6 +94,9 @@ export interface UiCopy {
     saveChangesBtn: string;
     signOutBtn: string;
     deleteAccountBtn: string;
+    appearance: string;
+    darkMode: string;
+    lightMode: string;
   };
   onboarding: {
     heading: string;

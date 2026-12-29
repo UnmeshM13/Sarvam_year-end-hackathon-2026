@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -661,7 +661,7 @@ export default function WorkoutPage() {
   }
 
   if (loading) {
-    return <main className="pt-12 text-center text-[#A7B0BE]">Loading workout...</main>;
+    return <main className="pt-12 text-center text-muted">Loading workout...</main>;
   }
 
   if (!workout || !workout.plan || exercises.length === 0) {
@@ -669,7 +669,7 @@ export default function WorkoutPage() {
       <main className="space-y-4 pt-8">
         <h1 className="text-[28px] font-bold">No active workout</h1>
         <Card className="space-y-3">
-          <p className="text-[14px] text-[#A7B0BE]">
+          <p className="text-[14px] text-muted">
             Head back to Today to generate a time-fitted workout plan.
           </p>
           <Link href="/">
@@ -685,7 +685,7 @@ export default function WorkoutPage() {
     <main className="space-y-4">
       <header className="flex items-start justify-between gap-2 pt-2">
         <div>
-          <p className="text-[14px] font-semibold text-[#B8F34A]">
+          <p className="text-[14px] font-semibold text-primary">
             {workout.plan.estimatedMinutes} MIN PLAN
           </p>
           <h1 className="text-[20px] font-bold">{workout.plan.title}</h1>
@@ -734,10 +734,10 @@ export default function WorkoutPage() {
       {notice ? <Alert variant="info">{notice}</Alert> : null}
 
       <Card className="space-y-2">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">
+        <p className="text-[14px] font-semibold text-primary">
           Warm-up ({workout.plan.warmup.minutes} min)
         </p>
-        <ul className="list-disc pl-5 text-[14px] text-[#A7B0BE] space-y-1">
+        <ul className="list-disc pl-5 text-[14px] text-muted space-y-1">
           {workout.plan.warmup.steps.map((step, i) => (
             <li key={i}>{step}</li>
           ))}
@@ -755,10 +755,10 @@ export default function WorkoutPage() {
               setSwaps(null);
               persistPosition(i);
             }}
-            className={`min-h-[48px] shrink-0 rounded-[12px] border px-3 text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B8F34A] ${
+            className={`min-h-[48px] shrink-0 rounded-[12px] border px-3 text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
               i === selectedIdx
-                ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                : "border-[#2C323D] bg-[#1A1E26] text-[#F5F7FA]"
+                ? "border-primary bg-primary text-on-primary"
+                : "border-border bg-surface text-foreground"
             }`}
           >
             {i + 1}. {ex.name}
@@ -771,7 +771,7 @@ export default function WorkoutPage() {
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="text-[20px] font-bold">{currentExercise.name}</h2>
-              <p className="text-[14px] text-[#A7B0BE]">
+              <p className="text-[14px] text-muted">
                 {currentExercise.sets} sets × {currentExercise.repRange.min}–
                 {currentExercise.repRange.max} reps · Rest {currentExercise.restSeconds}s
               </p>
@@ -793,22 +793,22 @@ export default function WorkoutPage() {
             </div>
           </div>
 
-          <ul className="list-disc pl-5 text-[14px] text-[#A7B0BE] space-y-1">
+          <ul className="list-disc pl-5 text-[14px] text-muted space-y-1">
             {currentExercise.cues.map((cue, idx) => (
               <li key={idx}>{cue}</li>
             ))}
           </ul>
 
           {currentExercise.progressionReason ? (
-            <div className="rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 space-y-1">
+            <div className="rounded-[12px] border border-border bg-bg-deep p-3 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span
                   className={`rounded px-2 py-0.5 text-[11px] font-bold uppercase ${
                     currentExercise.progressionAction === "increase"
-                      ? "bg-[#B8F34A] text-[#0F1115]"
+                      ? "bg-primary text-on-primary"
                       : currentExercise.progressionAction === "reduce"
-                        ? "bg-[#FF6B6B] text-[#0F1115]"
-                        : "bg-[#2C323D] text-[#F5F7FA]"
+                        ? "bg-danger-solid text-on-danger"
+                        : "bg-surface-elevated text-foreground"
                   }`}
                 >
                   {currentExercise.progressionAction === "increase"
@@ -821,12 +821,12 @@ export default function WorkoutPage() {
                 </span>
                 {typeof currentExercise.suggestedWeightKg === "number" &&
                 currentExercise.suggestedWeightKg > 0 ? (
-                  <span className="text-[14px] font-semibold text-[#B8F34A] tabular-nums">
+                  <span className="text-[14px] font-semibold text-primary tabular-nums">
                     Target: {currentExercise.suggestedWeightKg} kg
                   </span>
                 ) : null}
               </div>
-              <p className="text-[13px] text-[#A7B0BE] leading-snug">
+              <p className="text-[13px] text-muted leading-snug">
                 {currentExercise.progressionReason}
               </p>
             </div>
@@ -850,32 +850,32 @@ export default function WorkoutPage() {
 
           <div className="grid grid-cols-2 gap-2 pt-2">
             <label className="space-y-1">
-              <span className="text-[12px] text-[#A7B0BE]">Weight (kg)</span>
+              <span className="text-[12px] text-muted">Weight (kg)</span>
               <input
                 type="number"
                 min="0"
                 step="0.5"
                 value={weightInput}
                 onChange={(e) => setWeightInput(e.target.value)}
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[12px] text-[#A7B0BE]">Reps</span>
+              <span className="text-[12px] text-muted">Reps</span>
               <input
                 type="number"
                 min="1"
                 value={repsInput}
                 onChange={(e) => setRepsInput(e.target.value)}
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
           </div>
 
           {shouldAskEffort ? (
-            <div className="rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 space-y-2">
+            <div className="rounded-[12px] border border-border bg-bg-deep p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] font-medium text-[#F5F7FA]">
+                <p className="text-[13px] font-medium text-foreground">
                   Optional: How hard did it feel? (asked once)
                 </p>
                 <button
@@ -891,14 +891,14 @@ export default function WorkoutPage() {
                     setRirInput("");
                     setRpeInput("");
                   }}
-                  className="text-[12px] text-[#A7B0BE] underline px-1"
+                  className="text-[12px] text-muted underline px-1"
                 >
                   Skip
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1">
-                  <span className="text-[12px] text-[#A7B0BE]">RIR (0–10 left)</span>
+                  <span className="text-[12px] text-muted">RIR (0–10 left)</span>
                   <input
                     type="number"
                     min="0"
@@ -906,11 +906,11 @@ export default function WorkoutPage() {
                     value={rirInput}
                     onChange={(e) => setRirInput(e.target.value)}
                     placeholder="e.g. 2"
-                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#1A1E26] px-3 text-[16px]"
+                    className="w-full min-h-[48px] rounded-[12px] border border-border bg-surface px-3 text-[16px]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[12px] text-[#A7B0BE]">RPE (1–10 effort)</span>
+                  <span className="text-[12px] text-muted">RPE (1–10 effort)</span>
                   <input
                     type="number"
                     min="1"
@@ -919,11 +919,11 @@ export default function WorkoutPage() {
                     value={rpeInput}
                     onChange={(e) => setRpeInput(e.target.value)}
                     placeholder="e.g. 8"
-                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#1A1E26] px-3 text-[16px]"
+                    className="w-full min-h-[48px] rounded-[12px] border border-border bg-surface px-3 text-[16px]"
                   />
                 </label>
               </div>
-              <p className="text-[11px] text-[#A7B0BE]">
+              <p className="text-[11px] text-muted">
                 RPE/RIR are personal estimates, not medical measurements.
               </p>
             </div>
@@ -933,8 +933,8 @@ export default function WorkoutPage() {
             Log Set
           </Button>
 
-          <div className="border-t border-[#2C323D] pt-3 space-y-2">
-            <p className="text-[14px] text-[#A7B0BE]">Voice or quick command</p>
+          <div className="border-t border-border pt-3 space-y-2">
+            <p className="text-[14px] text-muted">Voice or quick command</p>
             {!getLanguageOption(userLanguage).voiceSafetyVerified ? (
               <Alert variant="warning">
                 {getReviewedSafetyCopy(userLanguage).voiceSafetyUnavailable}
@@ -946,7 +946,7 @@ export default function WorkoutPage() {
                 value={voiceText}
                 onChange={(e) => setVoiceText(e.target.value)}
                 placeholder='e.g. "Bench 40 kilo 10 reps" or "Bench is busy"'
-                className="flex-1 min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[14px]"
+                className="flex-1 min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[14px]"
               />
               {getLanguageOption(userLanguage).voiceSafetyVerified ? (
                 <MicButton
@@ -987,19 +987,19 @@ export default function WorkoutPage() {
       ) : null}
 
       {pendingSet ? (
-        <Card className="border-[#B8F34A] space-y-3">
+        <Card className="border-primary space-y-3">
           <p className="text-[16px] font-bold">Confirm set before saving</p>
           {pendingSet.ambiguous ? (
             <Alert variant="warning">
               Double-check this number (e.g. fifteen vs fifty).
             </Alert>
           ) : null}
-          <p className="text-[14px] text-[#A7B0BE]">
+          <p className="text-[14px] text-muted">
             {pendingSet.exerciseName} · {pendingSet.sourceLabel}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="text-[12px] text-[#A7B0BE]">Weight (kg)</span>
+              <span className="text-[12px] text-muted">Weight (kg)</span>
               <input
                 type="number"
                 min="0"
@@ -1008,11 +1008,11 @@ export default function WorkoutPage() {
                 onChange={(e) =>
                   setPendingSet({ ...pendingSet, weightKg: Math.max(0, Number(e.target.value) || 0) })
                 }
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[12px] text-[#A7B0BE]">Reps</span>
+              <span className="text-[12px] text-muted">Reps</span>
               <input
                 type="number"
                 min="1"
@@ -1020,7 +1020,7 @@ export default function WorkoutPage() {
                 onChange={(e) =>
                   setPendingSet({ ...pendingSet, reps: Math.max(1, Number(e.target.value) || 1) })
                 }
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
           </div>
@@ -1044,25 +1044,25 @@ export default function WorkoutPage() {
       ) : null}
 
       {pendingCorrection ? (
-        <Card className="border-[#B8F34A] space-y-3">
+        <Card className="border-primary space-y-3">
           <p className="text-[16px] font-bold">Confirm correction (Set {pendingCorrection.setNo})</p>
           {pendingCorrection.ambiguous ? (
             <Alert variant="warning">
               Double-check this value before updating.
             </Alert>
           ) : null}
-          <p className="text-[13px] text-[#A7B0BE]">
+          <p className="text-[13px] text-muted">
             {pendingCorrection.exerciseId} · {pendingCorrection.sourceLabel}
           </p>
-          <div className="rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 text-[14px] flex items-center justify-between">
-            <span className="text-[#A7B0BE]">Old value</span>
-            <span className="font-semibold line-through text-[#FF6B6B]">
+          <div className="rounded-[12px] border border-border bg-bg-deep p-3 text-[14px] flex items-center justify-between">
+            <span className="text-muted">Old value</span>
+            <span className="font-semibold line-through text-danger">
               {pendingCorrection.oldWeightKg} kg × {pendingCorrection.oldReps} reps
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
-              <span className="text-[12px] text-[#A7B0BE]">New weight (kg)</span>
+              <span className="text-[12px] text-muted">New weight (kg)</span>
               <input
                 type="number"
                 min="0"
@@ -1074,11 +1074,11 @@ export default function WorkoutPage() {
                     newWeightKg: Math.max(0, Number(e.target.value) || 0),
                   })
                 }
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
             <label className="space-y-1">
-              <span className="text-[12px] text-[#A7B0BE]">New reps</span>
+              <span className="text-[12px] text-muted">New reps</span>
               <input
                 type="number"
                 min="1"
@@ -1089,7 +1089,7 @@ export default function WorkoutPage() {
                     newReps: Math.max(1, Number(e.target.value) || 1),
                   })
                 }
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
           </div>
@@ -1113,7 +1113,7 @@ export default function WorkoutPage() {
       ) : null}
 
       {swaps ? (
-        <Card className="space-y-2 border-[#B8F34A]/60">
+        <Card className="space-y-2 border-primary/60">
           <div className="flex items-center justify-between">
             <p className="text-[16px] font-semibold">Available swaps</p>
             <Button variant="ghost" className="text-[14px]" onClick={() => setSwaps(null)}>
@@ -1121,16 +1121,16 @@ export default function WorkoutPage() {
             </Button>
           </div>
           {swaps.length === 0 ? (
-            <p className="text-[14px] text-[#A7B0BE]">No other swap found for your current gear.</p>
+            <p className="text-[14px] text-muted">No other swap found for your current gear.</p>
           ) : (
             swaps.map((opt) => (
               <div
                 key={opt.exerciseId}
-                className="rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 flex items-center justify-between gap-2"
+                className="rounded-[12px] border border-border bg-bg-deep p-3 flex items-center justify-between gap-2"
               >
                 <div>
                   <p className="text-[14px] font-semibold">{opt.name}</p>
-                  <p className="text-[12px] text-[#A7B0BE]">{opt.equipment.join(", ")}</p>
+                  <p className="text-[12px] text-muted">{opt.equipment.join(", ")}</p>
                 </div>
                 <Button variant="secondary" className="text-[14px] px-3" onClick={() => applySwap(opt)}>
                   Use
@@ -1150,8 +1150,8 @@ export default function WorkoutPage() {
 
       <Card className="space-y-1">
         <p className="text-[14px] font-semibold">Food guidance</p>
-        <p className="text-[14px] text-[#A7B0BE]">Pre: {workout.plan.foodGuidance.preWorkout}</p>
-        <p className="text-[14px] text-[#A7B0BE]">Post: {workout.plan.foodGuidance.postWorkout}</p>
+        <p className="text-[14px] text-muted">Pre: {workout.plan.foodGuidance.preWorkout}</p>
+        <p className="text-[14px] text-muted">Post: {workout.plan.foodGuidance.postWorkout}</p>
       </Card>
 
       {currentExercise ? (() => {
@@ -1175,7 +1175,7 @@ export default function WorkoutPage() {
               playsInline
               preload="metadata"
               src={videoUrl}
-              className="w-full rounded-[12px] border border-[#2C323D] bg-[#0F1115]"
+              className="w-full rounded-[12px] border border-border bg-bg-deep"
             />
           </Card>
         );
@@ -1183,11 +1183,11 @@ export default function WorkoutPage() {
 
       <Card className="space-y-2">
         <p className="text-[14px] font-semibold">Workout journal (optional)</p>
-        <p className="text-[12px] text-[#A7B0BE]">
+        <p className="text-[12px] text-muted">
           Speak or type how the workout felt. Edit the cleaned text before saving. Safety checks run on both raw and edited text.
         </p>
         {journalMsg ? <Alert variant="info">{journalMsg}</Alert> : null}
-        <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-3 text-[13px] font-medium text-[#B8F34A]">
+        <label className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[12px] border border-border bg-bg-deep px-3 text-[13px] font-medium text-primary">
           {journalBusy ? "Dictating..." : "Upload / Record Journal Audio (Dictate)"}
           <input
             type="file"
@@ -1235,7 +1235,7 @@ export default function WorkoutPage() {
           value={journalText}
           onChange={(e) => setJournalText(e.target.value)}
           placeholder="How did today's workout feel?"
-          className="w-full rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 text-[14px]"
+          className="w-full rounded-[12px] border border-border bg-bg-deep p-3 text-[14px]"
         />
         <Button
           fullWidth

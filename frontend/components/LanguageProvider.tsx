@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { apiFetch, type UserData } from "@/lib/api";
@@ -72,7 +72,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       {isFallback ? (
         <div
           role="status"
-          className="mb-3 rounded-[12px] border border-[#2C323D] bg-[#1A1E26] px-3 py-2 text-[12px] text-[#A7B0BE]"
+          className="mb-3 rounded-[12px] border border-border bg-surface px-3 py-2 text-[12px] text-muted"
         >
           {copy.common.fallbackBanner} ({langLabel})
         </div>

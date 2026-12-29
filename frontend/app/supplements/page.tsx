@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React from "react";
 import Link from "next/link";
@@ -12,9 +12,9 @@ export default function SupplementsPage() {
   return (
     <main className="space-y-4 pb-24">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">Gym Buddy</p>
+        <p className="text-[14px] font-semibold text-primary">Gym Buddy</p>
         <h1 className="text-[28px] font-bold">Supplements Guide</h1>
-        <p className="text-[14px] text-[#A7B0BE]">
+        <p className="text-[14px] text-muted">
           Short, sourced overview. No brands, no sales links, no steroids, and no personal doses.
         </p>
       </header>
@@ -32,31 +32,31 @@ export default function SupplementsPage() {
       <div className="space-y-3">
         {SUPPLEMENT_GUIDE.map((item) => (
           <Card key={item.id} className="space-y-2.5">
-            <h2 className="text-[18px] font-bold text-[#F5F7FA]">{item.name}</h2>
+            <h2 className="text-[18px] font-bold text-foreground">{item.name}</h2>
 
             <div>
-              <p className="text-[12px] font-semibold uppercase text-[#B8F34A]">What it is</p>
-              <p className="text-[14px] text-[#F5F7FA]">{item.whatItIs}</p>
+              <p className="text-[12px] font-semibold uppercase text-primary">What it is</p>
+              <p className="text-[14px] text-foreground">{item.whatItIs}</p>
             </div>
 
             <div>
-              <p className="text-[12px] font-semibold uppercase text-[#B8F34A]">
+              <p className="text-[12px] font-semibold uppercase text-primary">
                 Can food replace it?
               </p>
-              <p className="text-[14px] text-[#F5F7FA]">{item.foodReplacement}</p>
+              <p className="text-[14px] text-foreground">{item.foodReplacement}</p>
             </div>
 
             <div>
-              <p className="text-[12px] font-semibold uppercase text-[#A7B0BE]">Rough cost</p>
-              <p className="text-[14px] text-[#A7B0BE]">{item.roughCost}</p>
+              <p className="text-[12px] font-semibold uppercase text-muted">Rough cost</p>
+              <p className="text-[14px] text-muted">{item.roughCost}</p>
             </div>
 
-            <div className="rounded-[10px] border border-[#2C323D] bg-[#0F1115] p-2.5">
-              <p className="text-[12px] font-semibold uppercase text-[#FF6B6B]">Cautions</p>
-              <p className="text-[13px] text-[#F5F7FA]">{item.cautions}</p>
+            <div className="rounded-[12px] border border-border bg-bg-deep p-2.5">
+              <p className="text-[12px] font-semibold uppercase text-danger">Cautions</p>
+              <p className="text-[13px] text-foreground">{item.cautions}</p>
             </div>
 
-            <div className="text-[12px] text-[#A7B0BE]">
+            <div className="text-[12px] text-muted">
               Sources:{" "}
               {item.sources.map((s, idx) => (
                 <React.Fragment key={s.url}>
@@ -65,7 +65,7 @@ export default function SupplementsPage() {
                     href={s.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-[#B8F34A] underline"
+                    className="text-primary underline"
                   >
                     {s.title}
                   </a>

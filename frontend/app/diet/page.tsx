@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -246,7 +246,7 @@ export default function DietPage() {
 
   if (loading) {
     return (
-      <main className="pt-12 text-center text-[#A7B0BE]">
+      <main className="pt-12 text-center text-muted">
         Loading budget diet planner...
       </main>
     );
@@ -255,12 +255,12 @@ export default function DietPage() {
   return (
     <main className="space-y-4 pb-24">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">Gym Buddy</p>
+        <p className="text-[14px] font-semibold text-primary">Gym Buddy</p>
         <h1 className="text-[28px] font-bold">Budget Diet Plan</h1>
-        <p className="text-[14px] text-[#A7B0BE]">
+        <p className="text-[14px] text-muted">
           Adults (18+) only. Code computes exact cost and protein from published Indian sources; Sarvam only explains the numbers.
         </p>
-        <Link href="/supplements" className="inline-block text-[13px] text-[#B8F34A] underline pt-1">
+        <Link href="/supplements" className="inline-block text-[13px] text-primary underline pt-1">
           Read the Food-First Supplements Guide →
         </Link>
       </header>
@@ -268,7 +268,7 @@ export default function DietPage() {
       {!isAdult ? (
         <Alert variant="warning" title="Adults (18+) only">
           Budget diet planning is available only for confirmed adult accounts.{" "}
-          <Link href="/onboarding" className="underline text-[#B8F34A]">
+          <Link href="/onboarding" className="underline text-primary">
             Confirm 18+ in onboarding
           </Link>
           .
@@ -280,7 +280,7 @@ export default function DietPage() {
       <Card>
         <form onSubmit={handleGenerate} className="space-y-4">
           <label className="block space-y-1.5">
-            <span className="text-[14px] text-[#A7B0BE]">Monthly food budget (₹)</span>
+            <span className="text-[14px] text-muted">Monthly food budget (₹)</span>
             <input
               type="number"
               min={300}
@@ -288,27 +288,27 @@ export default function DietPage() {
               required
               value={monthlyBudgetInr}
               onChange={(e) => setMonthlyBudgetInr(e.target.value)}
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
             />
-            <span className="block text-[12px] text-[#A7B0BE]">
+            <span className="block text-[12px] text-muted">
               Covers daily protein-rich staples (dal, soya, dairy/eggs/meat). Excludes cooking oil, spices, grains, and vegetables.
             </span>
           </label>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5">
-              <span className="text-[14px] text-[#A7B0BE]">City</span>
+              <span className="text-[14px] text-muted">City</span>
               <input
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Pune, Bengaluru"
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-[14px] text-[#A7B0BE]">Body weight in kg (optional)</span>
+              <span className="text-[14px] text-muted">Body weight in kg (optional)</span>
               <input
                 type="number"
                 min={35}
@@ -317,18 +317,18 @@ export default function DietPage() {
                 value={bodyWeightKg}
                 onChange={(e) => setBodyWeightKg(e.target.value)}
                 placeholder="e.g. 68"
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5">
-              <span className="text-[14px] text-[#A7B0BE]">Goal</span>
+              <span className="text-[14px] text-muted">Goal</span>
               <select
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               >
                 <option value="fat_loss">Lose fat (2.0 g/kg)</option>
                 <option value="recomposition">Recomposition (1.8 g/kg)</option>
@@ -340,11 +340,11 @@ export default function DietPage() {
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-[14px] text-[#A7B0BE]">Diet preference</span>
+              <span className="text-[14px] text-muted">Diet preference</span>
               <select
                 value={dietPref}
                 onChange={(e) => setDietPref(e.target.value)}
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               >
                 <option value="veg">Vegetarian</option>
                 <option value="eggetarian">Eggetarian</option>
@@ -355,7 +355,7 @@ export default function DietPage() {
           </div>
 
           <div className="space-y-1.5">
-            <span className="text-[14px] text-[#A7B0BE]">Allergies (exclude)</span>
+            <span className="text-[14px] text-muted">Allergies (exclude)</span>
             <div className="flex flex-wrap gap-2">
               {ALLERGY_OPTIONS.map((al) => {
                 const active = allergies.includes(al);
@@ -364,10 +364,10 @@ export default function DietPage() {
                     key={al}
                     type="button"
                     onClick={() => toggleAllergy(al)}
-                    className={`min-h-[44px] rounded-[12px] border px-3 text-[14px] capitalize ${
+                    className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] capitalize ${
                       active
-                        ? "border-[#FF6B6B] bg-[#2A1719] text-[#FF6B6B]"
-                        : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+                        ? "border-danger bg-danger-soft text-danger"
+                        : "border-border bg-bg-deep text-muted"
                     }`}
                   >
                     {al}
@@ -377,14 +377,14 @@ export default function DietPage() {
             </div>
           </div>
 
-          <label className="flex items-start gap-3 rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3">
+          <label className="flex items-start gap-3 rounded-[12px] border border-border bg-bg-deep p-3">
             <input
               type="checkbox"
               checked={medicalOrEatingConcern}
               onChange={(e) => setMedicalOrEatingConcern(e.target.checked)}
-              className="mt-1 h-5 w-5 accent-[#B8F34A]"
+              className="mt-1 h-5 w-5 accent-primary"
             />
-            <span className="text-[13px] text-[#F5F7FA]">
+            <span className="text-[13px] text-foreground">
               I have a medical condition (e.g. diabetes, kidney disease, pregnancy) or eating concern.
             </span>
           </label>
@@ -399,7 +399,7 @@ export default function DietPage() {
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[15px] font-semibold">Local food prices (private to you)</p>
-            <p className="text-[12px] text-[#A7B0BE]">
+            <p className="text-[12px] text-muted">
               Leave blank to use default Estimate (2026-12) prices.
             </p>
           </div>
@@ -415,11 +415,11 @@ export default function DietPage() {
             {foods.map((f) => (
               <div
                 key={f.id}
-                className="flex items-center justify-between gap-2 rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-[12px] border border-border bg-bg-deep px-3 py-2"
               >
                 <div className="min-w-0">
                   <p className="text-[14px] font-medium truncate">{f.name}</p>
-                  <p className="text-[11px] text-[#A7B0BE]">
+                  <p className="text-[11px] text-muted">
                     Est. ₹{f.defaultPriceInr}/{f.unit} ({f.estimateDate}) · {f.proteinPer100g}g protein/100g
                   </p>
                 </div>
@@ -432,7 +432,7 @@ export default function DietPage() {
                   onChange={(e) =>
                     setPriceInputs((prev) => ({ ...prev, [f.id]: e.target.value }))
                   }
-                  className="w-24 min-h-[44px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[14px]"
+                  className="w-24 min-h-[48px] rounded-[12px] border border-border bg-surface px-2 text-[14px]"
                 />
               </div>
             ))}
@@ -449,9 +449,9 @@ export default function DietPage() {
             {result.professionalMessage}
           </Alert>
         ) : result.plan ? (
-          <Card className="space-y-3 border-[#B8F34A]">
+          <Card className="space-y-3 border-primary">
             {result.savedAt ? (
-              <p className="text-[12px] text-[#A7B0BE]">
+              <p className="text-[12px] text-muted">
                 Saved plan from {new Date(result.savedAt).toLocaleString()}
               </p>
             ) : null}
@@ -464,37 +464,37 @@ export default function DietPage() {
               {result.plan.honestStatusMessage}
             </Alert>
 
-            <p className="text-[13px] text-[#A7B0BE] rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-3 py-2">
-              <strong className="text-[#F5F7FA]">Protein formula:</strong> {result.plan.proteinFormulaText}
+            <p className="text-[13px] text-muted rounded-[12px] border border-border bg-bg-deep px-3 py-2">
+              <strong className="text-foreground">Protein formula:</strong> {result.plan.proteinFormulaText}
             </p>
 
             <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-[12px] bg-[#0F1115] border border-[#2C323D] p-3">
-                <p className="text-[12px] text-[#A7B0BE]">Daily protein</p>
-                <p className="text-[22px] font-bold text-[#B8F34A]">
+              <div className="rounded-[12px] bg-bg-deep border border-border p-3">
+                <p className="text-[12px] text-muted">Daily protein</p>
+                <p className="text-[22px] font-bold text-primary">
                   {result.plan.dailyProteinG} g{" "}
-                  <span className="text-[13px] font-normal text-[#A7B0BE]">
+                  <span className="text-[13px] font-normal text-muted">
                     / {result.plan.targetProteinG} g
                   </span>
                 </p>
               </div>
-              <div className="rounded-[12px] bg-[#0F1115] border border-[#2C323D] p-3">
-                <p className="text-[12px] text-[#A7B0BE]">Estimated cost</p>
-                <p className="text-[22px] font-bold text-[#F5F7FA]">
+              <div className="rounded-[12px] bg-bg-deep border border-border p-3">
+                <p className="text-[12px] text-muted">Estimated cost</p>
+                <p className="text-[22px] font-bold text-foreground">
                   ₹{result.plan.dailyCostInr}/day
                 </p>
-                <p className="text-[11px] text-[#A7B0BE]">~₹{result.plan.monthlyCostInr}/mo</p>
+                <p className="text-[11px] text-muted">~₹{result.plan.monthlyCostInr}/mo</p>
               </div>
             </div>
 
             {!hideCalories && !result.plan.hideCalories && result.plan.dailyCalories !== null ? (
-              <p className="text-[13px] text-[#A7B0BE]">
+              <p className="text-[13px] text-muted">
                 Staples energy: ~{result.plan.dailyCalories} kcal/day (remaining meals &amp; grains separate).
               </p>
             ) : null}
 
             {result.explanation?.text ? (
-              <p className="rounded-[10px] border border-[#2C323D] bg-[#0F1115] p-3 text-[14px] text-[#F5F7FA]">
+              <p className="rounded-[12px] border border-border bg-bg-deep p-3 text-[14px] text-foreground">
                 {result.explanation.text}
               </p>
             ) : null}
@@ -504,14 +504,14 @@ export default function DietPage() {
               {result.plan.items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-2 rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-3 py-2 text-[13px]"
+                  className="flex items-center justify-between gap-2 rounded-[12px] border border-border bg-bg-deep px-3 py-2 text-[13px]"
                 >
                   <div>
-                    <p className="font-semibold text-[#F5F7FA]">
+                    <p className="font-semibold text-foreground">
                       {item.name} — {item.grams}
                       {item.unit === "L" ? " ml" : " g"}
                     </p>
-                    <p className="text-[11px] text-[#A7B0BE]">
+                    <p className="text-[11px] text-muted">
                       Price used: ₹{item.priceInrPerUnit}/{item.unit} (
                       {item.priceSource === "user_local"
                         ? "Your local price"
@@ -520,8 +520,8 @@ export default function DietPage() {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="font-semibold text-[#B8F34A]">{item.proteinG} g</p>
-                    <p className="text-[11px] text-[#A7B0BE]">₹{item.dailyCostInr}/day</p>
+                    <p className="font-semibold text-primary">{item.proteinG} g</p>
+                    <p className="text-[11px] text-muted">₹{item.dailyCostInr}/day</p>
                   </div>
                 </div>
               ))}
@@ -530,16 +530,16 @@ export default function DietPage() {
         ) : null
       ) : null}
 
-      <Card className="space-y-1.5 bg-[#141820]">
-        <p className="text-[13px] font-semibold text-[#F5F7FA]">Published Indian nutrition sources</p>
-        <ul className="list-disc pl-5 text-[12px] text-[#A7B0BE] space-y-1">
+      <Card className="space-y-1.5 bg-surface">
+        <p className="text-[13px] font-semibold text-foreground">Published Indian nutrition sources</p>
+        <ul className="list-disc pl-5 text-[12px] text-muted space-y-1">
           {sources.map((s) => (
             <li key={s.id}>
               <a
                 href={s.url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[#B8F34A] underline"
+                className="text-primary underline"
               >
                 {s.title}
               </a>{" "}

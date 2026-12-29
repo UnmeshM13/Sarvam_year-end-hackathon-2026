@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -80,9 +80,9 @@ export default function OnboardingPage() {
   return (
     <main className="space-y-4 pt-4">
       <header className="space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <p className="text-[14px] font-semibold text-primary">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.onboarding.heading}</h1>
-        <p className="text-[14px] text-[#A7B0BE]">{copy.onboarding.subtitle}</p>
+        <p className="text-[14px] text-muted">{copy.onboarding.subtitle}</p>
       </header>
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
@@ -128,7 +128,7 @@ export default function OnboardingPage() {
                 Home
               </Button>
             </div>
-            <p className="text-[13px] text-[#A7B0BE]">
+            <p className="text-[13px] text-muted">
               {mode === "home"
                 ? "Home mode uses only what you have — including nothing (bodyweight only)."
                 : "Gym mode uses your available machines and weights."}
@@ -144,7 +144,7 @@ export default function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setHomeEquipment(["bodyweight"])}
-                  className="text-[12px] text-[#B8F34A] underline"
+                  className="text-[12px] text-primary underline"
                 >
                   Nothing (Bodyweight)
                 </button>
@@ -161,8 +161,8 @@ export default function OnboardingPage() {
                     onClick={() => toggleEquipment(opt.id)}
                     className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] font-medium transition ${
                       selected
-                        ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                        : "border-[#2C323D] bg-[#0F1115] text-[#F5F7FA]"
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-border bg-bg-deep text-foreground"
                     }`}
                   >
                     {opt.label}
@@ -174,11 +174,11 @@ export default function OnboardingPage() {
 
           <Card className="space-y-3">
             <label className="block space-y-1.5">
-              <span className="text-[14px] text-[#A7B0BE]">Goal</span>
+              <span className="text-[14px] text-muted">Goal</span>
               <select
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               >
                 <option value="fat_loss">Lose fat</option>
                 <option value="recomposition">Recomposition</option>
@@ -190,11 +190,11 @@ export default function OnboardingPage() {
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-[14px] text-[#A7B0BE]">Language</span>
+              <span className="text-[14px] text-muted">Language</span>
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               >
                 {LANGUAGE_OPTIONS.map((opt) => (
                   <option key={opt.code} value={opt.code}>
@@ -204,18 +204,18 @@ export default function OnboardingPage() {
                 ))}
               </select>
               {!getLanguageOption(language).voiceSafetyVerified ? (
-                <span className="block text-[12px] text-[#A7B0BE]">
+                <span className="block text-[12px] text-muted">
                   Voice commands are disabled until pain/stop phrases are tested for this language. You can always type or tap the Stop button.
                 </span>
               ) : null}
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-[14px] text-[#A7B0BE]">Food preference</span>
+              <span className="text-[14px] text-muted">Food preference</span>
               <select
                 value={dietPref}
                 onChange={(e) => setDietPref(e.target.value)}
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
               >
                 <option value="veg">Vegetarian</option>
                 <option value="eggetarian">Eggetarian</option>

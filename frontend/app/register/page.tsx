@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -59,9 +59,9 @@ export default function RegisterPage() {
   return (
     <main className="space-y-6 pt-10">
       <header className="space-y-2">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <p className="text-[14px] font-semibold text-primary">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.auth.registerHeading}</h1>
-        <p className="text-[14px] text-[#A7B0BE]">{copy.auth.registerSubtitle}</p>
+        <p className="text-[14px] text-muted">{copy.auth.registerSubtitle}</p>
       </header>
 
       <Card>
@@ -69,7 +69,7 @@ export default function RegisterPage() {
           {error ? <Alert variant="danger">{error}</Alert> : null}
 
           <label className="block space-y-1.5">
-            <span className="text-[14px] text-[#A7B0BE]">Email</span>
+            <span className="text-[14px] text-muted">Email</span>
             <input
               type="email"
               required
@@ -77,12 +77,12 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px] text-[#F5F7FA] focus:border-[#B8F34A] focus:outline-none"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px] text-foreground focus:border-primary focus:outline-none"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-[14px] text-[#A7B0BE]">Password (min 8 characters)</span>
+            <span className="text-[14px] text-muted">Password (min 8 characters)</span>
             <input
               type="password"
               required
@@ -91,7 +91,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px] text-[#F5F7FA] focus:border-[#B8F34A] focus:outline-none"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px] text-foreground focus:border-primary focus:outline-none"
             />
           </label>
 
@@ -101,8 +101,8 @@ export default function RegisterPage() {
         </form>
       </Card>
 
-      <Card className="border-[#2C323D] space-y-2.5">
-        <p className="text-[13px] text-[#A7B0BE]">
+      <Card className="border-border space-y-2.5">
+        <p className="text-[13px] text-muted">
           Want to test first? Try the labelled demo account with Gym &amp; Home history (10 AI requests/min, safe reset).
         </p>
         <Button
@@ -116,9 +116,9 @@ export default function RegisterPage() {
         </Button>
       </Card>
 
-      <p className="text-center text-[14px] text-[#A7B0BE]">
+      <p className="text-center text-[14px] text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="text-[#B8F34A] font-medium underline">
+        <Link href="/login" className="text-primary font-medium underline">
           Sign in
         </Link>
       </p>

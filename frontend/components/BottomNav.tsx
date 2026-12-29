@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -19,7 +19,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed bottom-0 left-1/2 z-30 w-full max-w-[480px] -translate-x-1/2 border-t border-[#2C323D] bg-[#0F1115]/95 backdrop-blur px-2 py-2"
+      className="fixed bottom-0 left-1/2 z-30 w-full max-w-[480px] -translate-x-1/2 border-t border-border bg-bg-deep px-2 py-2"
     >
       <div className="grid grid-cols-5 gap-1">
         {items.map((item) => {
@@ -29,13 +29,13 @@ export function BottomNav() {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`min-h-[48px] rounded-[12px] flex items-center justify-center text-[13px] font-medium transition ${
+              className={`min-h-[48px] rounded-[12px] flex items-center justify-center px-1 text-center text-[12px] font-semibold transition ${
                 active
-                  ? "bg-[#1A1E26] text-[#B8F34A] border border-[#2C323D]"
-                  : "text-[#A7B0BE] hover:text-[#F5F7FA]"
+                  ? "bg-primary-soft text-primary border border-primary/50"
+                  : "text-subtle hover:text-foreground"
               }`}
             >
-              {item.label}
+              <span className="truncate max-w-full">{item.label}</span>
             </Link>
           );
         })}

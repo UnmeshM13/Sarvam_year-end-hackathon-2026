@@ -96,6 +96,9 @@ export const bnCopy: UiCopy = {
     saveChangesBtn: "পরিবর্তন সেভ করুন",
     signOutBtn: "সাইন আউট",
     deleteAccountBtn: "অ্যাকাউন্ট ও ডেটা মুছুন",
+    appearance: "থিম",
+    darkMode: "ডার্ক",
+    lightMode: "লাইট",
   },
   onboarding: {
     heading: "জিম বা বাড়ি বেছে নিন",

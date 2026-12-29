@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "./Button";
@@ -57,14 +57,14 @@ export function Timer({ restEndsAt, defaultSeconds, onStart, onSkip }: TimerProp
   const formatted = `${mins}:${String(secs).padStart(2, "0")}`;
 
   return (
-    <div className="rounded-[12px] border border-[#2C323D] bg-[#1A1E26] p-4 flex items-center justify-between gap-3">
+    <div className="rounded-[12px] border border-border bg-surface p-4 flex items-center justify-between gap-3">
       <div>
-        <p className="text-[14px] text-[#A7B0BE]">
+        <p className="text-[14px] text-muted">
           {remaining > 0 ? "Rest timer running" : "Ready for next set"}
         </p>
         <p
           aria-hidden="true"
-          className="text-[40px] font-bold leading-none tabular-nums mt-1 text-[#B8F34A]"
+          className="text-[40px] font-bold leading-none tabular-nums mt-1 text-primary"
         >
           {remaining > 0 ? formatted : `${defaultSeconds}s`}
         </p>

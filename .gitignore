@@ -35,3 +35,8 @@ Thumbs.db
 
 # Test & coverage
 coverage/
+
+#Folders
+/.agents
+/.claude
+/.impeccable

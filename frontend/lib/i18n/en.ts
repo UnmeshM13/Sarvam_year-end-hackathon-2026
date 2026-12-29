@@ -96,6 +96,9 @@ export const enCopy: UiCopy = {
     saveChangesBtn: "Save changes",
     signOutBtn: "Sign out",
     deleteAccountBtn: "Delete account & data",
+    appearance: "Appearance",
+    darkMode: "Dark",
+    lightMode: "Light",
   },
   onboarding: {
     heading: "Choose Gym or Home",

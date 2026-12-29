@@ -37,7 +37,7 @@ function shiftMonth(ym: string, delta: number): string {
 function DayRingIcon({ state }: { state: CalendarDayEntry["state"] }) {
   if (state === "done") {
     return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#B8F34A]" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-5 w-5 text-primary" aria-hidden="true">
         <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="3.2" />
         <path d="M8.5 12.2l2.3 2.3 4.7-4.8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -45,15 +45,15 @@ function DayRingIcon({ state }: { state: CalendarDayEntry["state"] }) {
   }
   if (state === "partly_done") {
     return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#F5C542]" aria-hidden="true">
-        <circle cx="12" cy="12" r="8" fill="none" stroke="#2C323D" strokeWidth="3.2" />
+      <svg viewBox="0 0 24 24" className="h-5 w-5 text-warning" aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="var(--border)" strokeWidth="3.2" />
         <path d="M12 4a8 8 0 0 1 0 16" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
       </svg>
     );
   }
   if (state === "missed") {
     return (
-      <svg viewBox="0 0 24 24" className="h-5 w-5 text-[#8A94A6]" aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-5 w-5 text-subtle" aria-hidden="true">
         <line x1="7" y1="12" x2="17" y2="12" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
       </svg>
     );
@@ -179,7 +179,7 @@ export default function HistoryPage() {
   return (
     <main className="space-y-4">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <p className="text-[14px] font-semibold text-primary">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.history.heading}</h1>
       </header>
 
@@ -191,11 +191,11 @@ export default function HistoryPage() {
             <p className="text-[15px] font-semibold">
               This week: {consistency.thisWeek.completed} / {consistency.thisWeek.goal} workouts
             </p>
-            <span className="rounded bg-[#192413] border border-[#B8F34A]/50 px-2 py-0.5 text-[12px] font-semibold text-[#B8F34A]">
+            <span className="rounded bg-success-soft border border-success/50 px-2 py-0.5 text-[12px] font-semibold text-primary">
               {consistency.streakWorkouts}-workout streak
             </span>
           </div>
-          <p className="text-[12px] text-[#A7B0BE]">
+          <p className="text-[12px] text-muted">
             Planned rest days never break your streak.
           </p>
           {consistency.easierRestart.active ? (
@@ -221,7 +221,7 @@ export default function HistoryPage() {
         <div className="flex items-center justify-between gap-2">
           <div>
             <p className="text-[15px] font-semibold">Weekly check-in agent</p>
-            <p className="text-[12px] text-[#A7B0BE]">
+            <p className="text-[12px] text-muted">
               Opt-in only. Sends anonymized workout stats (no name, email, phone, or physio data).
             </p>
           </div>
@@ -237,7 +237,7 @@ export default function HistoryPage() {
                 body: JSON.stringify({ optIn: next }),
               }).catch(() => {});
             }}
-            className="h-5 w-5 accent-[#B8F34A]"
+            className="h-5 w-5 accent-primary"
           />
         </div>
         {checkinOptIn ? (
@@ -265,11 +265,11 @@ export default function HistoryPage() {
           </Button>
         ) : null}
         {checkinReply ? (
-          <p className="rounded-[10px] border border-[#2C323D] bg-[#0F1115] p-3 text-[13px] text-[#F5F7FA]">
+          <p className="rounded-[12px] border border-border bg-bg-deep p-3 text-[13px] text-foreground">
             {checkinReply}
           </p>
         ) : null}
-        {checkinNote ? <p className="text-[11px] text-[#A7B0BE]">{checkinNote}</p> : null}
+        {checkinNote ? <p className="text-[11px] text-muted">{checkinNote}</p> : null}
       </Card>
 
       {calendar ? (
@@ -278,7 +278,7 @@ export default function HistoryPage() {
             <Button
               variant="secondary"
               aria-label="Previous month"
-              className="min-h-[40px] px-3 py-1.5 text-[13px]"
+              className="min-h-[48px] px-3 py-1.5 text-[13px]"
               onClick={async () => {
                 const nextM = shiftMonth(calendar.month, -1);
                 setCalendarMonth(nextM);
@@ -301,7 +301,7 @@ export default function HistoryPage() {
             <Button
               variant="secondary"
               aria-label="Next month"
-              className="min-h-[40px] px-3 py-1.5 text-[13px]"
+              className="min-h-[48px] px-3 py-1.5 text-[13px]"
               onClick={async () => {
                 const nextM = shiftMonth(calendar.month, 1);
                 setCalendarMonth(nextM);
@@ -316,7 +316,7 @@ export default function HistoryPage() {
             </Button>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-[#A7B0BE]">
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-muted">
             <span>Mon</span>
             <span>Tue</span>
             <span>Wed</span>
@@ -347,20 +347,20 @@ export default function HistoryPage() {
                   onClick={() => setSelectedDay(day)}
                   aria-pressed={isSelected}
                   aria-label={`${day.dateKey}: ${stateText}`}
-                  className={`min-h-[52px] rounded-[10px] border p-1 flex flex-col items-center justify-between text-[12px] ${
+                  className={`min-h-[52px] rounded-[12px] border p-1 flex flex-col items-center justify-between text-[12px] ${
                     isSelected
-                      ? "border-[#B8F34A] bg-[#192413]"
-                      : "border-[#2C323D] bg-[#0F1115]"
+                      ? "border-primary bg-primary-soft"
+                      : "border-border bg-bg-deep"
                   }`}
                 >
-                  <span className="font-semibold text-[#F5F7FA]">{day.dayOfMonth}</span>
+                  <span className="font-semibold text-foreground">{day.dayOfMonth}</span>
                   <DayRingIcon state={day.state} />
                 </button>
               );
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#A7B0BE] pt-1">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted pt-1">
             <span className="inline-flex items-center gap-1">
               <DayRingIcon state="done" /> Done
             </span>
@@ -371,12 +371,12 @@ export default function HistoryPage() {
               <DayRingIcon state="missed" /> Missed
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-3 w-3 rounded border border-[#2C323D]" /> Rest
+              <span className="inline-block h-3 w-3 rounded border border-border" /> Rest
             </span>
           </div>
 
           {selectedDay ? (
-            <div className="rounded-[12px] border border-[#2C323D] bg-[#0F1115] p-3 space-y-2">
+            <div className="rounded-[12px] border border-border bg-bg-deep p-3 space-y-2">
               <p className="text-[14px] font-semibold">
                 {selectedDay.dateKey} ·{" "}
                 {selectedDay.state === "done"
@@ -388,29 +388,29 @@ export default function HistoryPage() {
                       : "Rest day"}
               </p>
               {selectedDay.lockMessage ? (
-                <p className="text-[12px] text-[#A7B0BE]">{selectedDay.lockMessage}</p>
+                <p className="text-[12px] text-muted">{selectedDay.lockMessage}</p>
               ) : null}
               {manualError ? <Alert variant="danger">{manualError}</Alert> : null}
               {selectedDay.workouts.length === 0 ? (
-                <p className="text-[13px] text-[#A7B0BE]">No workouts logged on this day.</p>
+                <p className="text-[13px] text-muted">No workouts logged on this day.</p>
               ) : (
                 selectedDay.workouts.map((dw) => (
-                  <div key={dw._id} className="space-y-1.5 border-t border-[#2C323D] pt-2">
+                  <div key={dw._id} className="space-y-1.5 border-t border-border pt-2">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-semibold text-[#B8F34A]">
+                      <p className="text-[13px] font-semibold text-primary">
                         {dw.title} ({dw.mode === "home" ? "Home" : "Gym"} · {dw.status})
                       </p>
                       {dw.addedManually ? (
-                        <span className="rounded bg-[#2C323D] px-2 py-0.5 text-[10px] font-semibold text-[#F5F7FA]">
+                        <span className="rounded bg-surface-elevated px-2 py-0.5 text-[10px] font-semibold text-foreground">
                           added manually
                         </span>
                       ) : null}
                     </div>
                     {dw.progressNote?.text ? (
-                      <p className="text-[13px] text-[#F5F7FA]">{dw.progressNote.text}</p>
+                      <p className="text-[13px] text-foreground">{dw.progressNote.text}</p>
                     ) : null}
                     {dw.sets.length > 0 ? (
-                      <ul className="space-y-1 text-[12px] text-[#A7B0BE]">
+                      <ul className="space-y-1 text-[12px] text-muted">
                         {dw.sets.map((s, idx) => (
                           <li key={s.clientEventId || idx} className="flex items-center justify-between gap-2">
                             <span>
@@ -424,7 +424,7 @@ export default function HistoryPage() {
                             {selectedDay.editable && s._id ? (
                               <button
                                 type="button"
-                                className="text-[#FF6B6B] underline text-[11px] px-1"
+                                className="text-danger underline text-[11px] px-1"
                                 onClick={async () => {
                                   setManualError(null);
                                   try {
@@ -446,15 +446,15 @@ export default function HistoryPage() {
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-[12px] text-[#A7B0BE]">No sets recorded.</p>
+                      <p className="text-[12px] text-muted">No sets recorded.</p>
                     )}
                   </div>
                 ))
               )}
 
               {selectedDay.editable ? (
-                <div className="border-t border-[#2C323D] pt-2 space-y-2">
-                  <p className="text-[12px] font-semibold text-[#F5F7FA]">
+                <div className="border-t border-border pt-2 space-y-2">
+                  <p className="text-[12px] font-semibold text-foreground">
                     Add manual entry (counts toward streak)
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -464,7 +464,7 @@ export default function HistoryPage() {
                       value={manualExId}
                       onChange={(e) => setManualExId(e.target.value)}
                       placeholder="e.g. push-up, plank"
-                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                      className="min-h-[48px] rounded-[12px] border border-border bg-surface px-2 text-[13px]"
                     />
                     <input
                       type="number"
@@ -474,7 +474,7 @@ export default function HistoryPage() {
                       value={manualWeight}
                       onChange={(e) => setManualWeight(e.target.value)}
                       placeholder="Weight kg"
-                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                      className="min-h-[48px] rounded-[12px] border border-border bg-surface px-2 text-[13px]"
                     />
                     <input
                       type="number"
@@ -483,7 +483,7 @@ export default function HistoryPage() {
                       value={manualReps}
                       onChange={(e) => setManualReps(e.target.value)}
                       placeholder="Reps (or blank if hold)"
-                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                      className="min-h-[48px] rounded-[12px] border border-border bg-surface px-2 text-[13px]"
                     />
                     <input
                       type="number"
@@ -492,7 +492,7 @@ export default function HistoryPage() {
                       value={manualDuration}
                       onChange={(e) => setManualDuration(e.target.value)}
                       placeholder="Hold sec (optional)"
-                      className="min-h-[40px] rounded-[10px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                      className="min-h-[48px] rounded-[12px] border border-border bg-surface px-2 text-[13px]"
                     />
                   </div>
                   <Button
@@ -535,10 +535,10 @@ export default function HistoryPage() {
       ) : null}
 
       {loading ? (
-        <p className="text-[#A7B0BE]">Loading workouts...</p>
+        <p className="text-muted">Loading workouts...</p>
       ) : error ? (
         <Card className="space-y-3">
-          <p className="text-[14px] text-[#FF6B6B]">{error}</p>
+          <p className="text-[14px] text-danger">{error}</p>
           <Button variant="secondary" onClick={() => window.location.reload()}>
             Retry
           </Button>
@@ -546,7 +546,7 @@ export default function HistoryPage() {
       ) : workouts.length === 0 ? (
         <Card className="space-y-3 text-center">
           <p className="text-[16px] font-semibold">No workouts yet</p>
-          <p className="text-[14px] text-[#A7B0BE]">
+          <p className="text-[14px] text-muted">
             Make your first plan on Today to start tracking progress.
           </p>
           <Link href="/">
@@ -562,10 +562,10 @@ export default function HistoryPage() {
                 <span
                   className={`rounded px-2 py-0.5 text-[11px] font-bold uppercase ${
                     selectedProgression.action === "increase"
-                      ? "bg-[#B8F34A] text-[#0F1115]"
+                      ? "bg-primary text-on-primary"
                       : selectedProgression.action === "reduce"
-                        ? "bg-[#FF6B6B] text-[#0F1115]"
-                        : "bg-[#2C323D] text-[#F5F7FA]"
+                        ? "bg-danger-solid text-on-danger"
+                        : "bg-surface-elevated text-foreground"
                   }`}
                 >
                   {selectedProgression.action}
@@ -576,7 +576,7 @@ export default function HistoryPage() {
                 value={selectedProgression.exerciseId}
                 onChange={(e) => setSelectedExId(e.target.value)}
                 aria-label="Choose exercise"
-                className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[15px] text-[#F5F7FA]"
+                className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[15px] text-foreground"
               >
                 {(progression?.exercises || []).map((ex) => (
                   <option key={ex.exerciseId} value={ex.exerciseId}>
@@ -585,7 +585,7 @@ export default function HistoryPage() {
                 ))}
               </select>
 
-              <p className="text-[14px] text-[#F5F7FA]">
+              <p className="text-[14px] text-foreground">
                 {selectedProgression.isTimed
                   ? `Suggested hold: ${selectedProgression.suggestedDurationSeconds ?? 20}s${
                       typeof selectedProgression.lastDurationSeconds === "number" &&
@@ -605,7 +605,7 @@ export default function HistoryPage() {
                   : ""}
               </p>
 
-              <p className="text-[13px] text-[#A7B0BE] leading-relaxed">
+              <p className="text-[13px] text-muted leading-relaxed">
                 {selectedProgression.reason}
               </p>
 
@@ -613,34 +613,34 @@ export default function HistoryPage() {
                 <div className="h-[160px] w-full pt-1">
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={progressChartData}>
-                      <XAxis dataKey="day" stroke="#A7B0BE" fontSize={12} />
-                      <YAxis stroke="#A7B0BE" fontSize={12} />
+                      <XAxis dataKey="day" stroke="var(--subtle)" fontSize={12} />
+                      <YAxis stroke="var(--subtle)" fontSize={12} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#1A1E26",
-                          border: "1px solid #2C323D",
+                          backgroundColor: "var(--surface)",
+                          border: "1px solid var(--border)",
                           borderRadius: "8px",
-                          color: "#F5F7FA",
+                          color: "var(--text)",
                         }}
                       />
                       <Line
                         type="monotone"
                         dataKey={selectedProgression.isTimed ? "durationSeconds" : "weight"}
                         name={selectedProgression.isTimed ? "Hold (s)" : "Max kg"}
-                        stroke="#B8F34A"
+                        stroke="var(--primary)"
                         strokeWidth={2}
-                        dot={{ fill: "#B8F34A", r: 4 }}
+                        dot={{ fill: "var(--primary)", r: 4 }}
                       />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <p className="text-[12px] text-[#A7B0BE]">
+                <p className="text-[12px] text-muted">
                   Log this exercise in at least 2 sessions to see its load trend chart.
                 </p>
               )}
 
-              <p className="text-[11px] text-[#A7B0BE]">
+              <p className="text-[11px] text-muted">
                 {progression?.disclaimer ||
                   "RPE and RIR are personal estimates, not medical measurements."}
               </p>
@@ -648,21 +648,21 @@ export default function HistoryPage() {
           ) : null}
 
           <Card className="space-y-2">
-            <p className="text-[14px] font-semibold text-[#A7B0BE]">Sets logged (last 7 workouts)</p>
+            <p className="text-[14px] font-semibold text-muted">Sets logged (last 7 workouts)</p>
             <div className="h-[180px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <XAxis dataKey="day" stroke="#A7B0BE" fontSize={12} />
-                  <YAxis stroke="#A7B0BE" fontSize={12} allowDecimals={false} />
+                  <XAxis dataKey="day" stroke="var(--subtle)" fontSize={12} />
+                  <YAxis stroke="var(--subtle)" fontSize={12} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#1A1E26",
-                      border: "1px solid #2C323D",
+                      backgroundColor: "var(--surface)",
+                      border: "1px solid var(--border)",
                       borderRadius: "8px",
-                      color: "#F5F7FA",
+                      color: "var(--text)",
                     }}
                   />
-                  <Bar dataKey="sets" fill="#B8F34A" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="sets" fill="var(--primary)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -685,16 +685,16 @@ export default function HistoryPage() {
                       <span
                         className={`rounded px-2 py-0.5 text-[12px] font-semibold uppercase ${
                           w.status === "stopped"
-                            ? "bg-[#FF6B6B] text-[#0F1115]"
+                            ? "bg-danger-solid text-on-danger"
                             : w.status === "done"
-                              ? "bg-[#B8F34A] text-[#0F1115]"
-                              : "bg-[#2C323D] text-[#F5F7FA]"
+                              ? "bg-primary text-on-primary"
+                              : "bg-surface-elevated text-foreground"
                         }`}
                       >
                         {w.status}
                       </span>
                     </div>
-                    <p className="text-[14px] text-[#A7B0BE]">
+                    <p className="text-[14px] text-muted">
                       {w.mode === "home" || w.plan?.mode === "home" ? "Home" : "Gym"} ·{" "}
                       {new Date(w.createdAt).toLocaleString("en-IN", {
                         day: "numeric",
@@ -706,13 +706,13 @@ export default function HistoryPage() {
                       {w.plan?.comebackMode ? " · Comeback" : ""}
                     </p>
                     {w.progressNote?.text ? (
-                      <p className="text-[13px] text-[#F5F7FA] bg-[#0F1115] border border-[#2C323D] rounded-[8px] px-2.5 py-1.5 mt-1">
+                      <p className="text-[13px] text-foreground bg-bg-deep border border-border rounded-[8px] px-2.5 py-1.5 mt-1">
                         {w.progressNote.text}
                       </p>
                     ) : null}
                     {w.journal?.text ? (
-                      <p className="text-[12px] text-[#A7B0BE] bg-[#0F1115] border border-[#2C323D] rounded-[8px] px-2.5 py-1.5 mt-1">
-                        <strong className="text-[#F5F7FA]">Journal:</strong> {w.journal.text}
+                      <p className="text-[12px] text-muted bg-bg-deep border border-border rounded-[8px] px-2.5 py-1.5 mt-1">
+                        <strong className="text-foreground">Journal:</strong> {w.journal.text}
                       </p>
                     ) : null}
                     {w.progressStats?.exercises && w.progressStats.exercises.length > 0 ? (
@@ -720,7 +720,7 @@ export default function HistoryPage() {
                         {w.progressStats.exercises.map((ex) => (
                           <span
                             key={ex.exerciseId}
-                            className="rounded bg-[#0F1115] border border-[#2C323D] px-2 py-0.5 text-[11px] text-[#A7B0BE]"
+                            className="rounded bg-bg-deep border border-border px-2 py-0.5 text-[11px] text-muted"
                           >
                             {ex.name}: {ex.completedSets}
                             {ex.plannedSets !== null ? `/${ex.plannedSets}` : ""} sets ·{" "}
@@ -740,21 +740,21 @@ export default function HistoryPage() {
                   </button>
 
                   {isExpanded ? (
-                    <div className="border-t border-[#2C323D] pt-2 space-y-1.5">
+                    <div className="border-t border-border pt-2 space-y-1.5">
                       {!w.sets || w.sets.length === 0 ? (
-                        <p className="text-[13px] text-[#A7B0BE]">No sets logged in this session.</p>
+                        <p className="text-[13px] text-muted">No sets logged in this session.</p>
                       ) : (
                         w.sets.map((s, idx) => (
                           <div
                             key={s.clientEventId || idx}
-                            className="flex items-center justify-between text-[13px] rounded bg-[#0F1115] px-2.5 py-1.5"
+                            className="flex items-center justify-between text-[13px] rounded bg-bg-deep px-2.5 py-1.5"
                           >
-                            <span className="text-[#F5F7FA]">
+                            <span className="text-foreground">
                               {s.exerciseId} · S{s.setNo}:{" "}
                               {s.weightKg > 0 ? `${s.weightKg} kg` : "BW"}{" "}
                               {s.durationSeconds !== undefined ? `· ${s.durationSeconds}s hold` : `× ${s.reps ?? 0}`}
                             </span>
-                            <span className="text-[#A7B0BE]">
+                            <span className="text-muted">
                               {[
                                 s.rir !== undefined ? `RIR ${s.rir}` : null,
                                 s.rpe !== undefined ? `RPE ${s.rpe}` : null,

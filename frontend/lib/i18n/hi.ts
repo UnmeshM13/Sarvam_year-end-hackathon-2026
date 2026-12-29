@@ -96,6 +96,9 @@ export const hiCopy: UiCopy = {
     saveChangesBtn: "बदलाव सेव करें",
     signOutBtn: "साइन आउट",
     deleteAccountBtn: "अकाउंट और डेटा हटाएं",
+    appearance: "दिखावट",
+    darkMode: "डार्क",
+    lightMode: "लाइट",
   },
   onboarding: {
     heading: "जिम या घर चुनें",

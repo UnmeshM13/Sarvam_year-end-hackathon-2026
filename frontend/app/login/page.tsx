@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import Link from "next/link";
@@ -59,9 +59,9 @@ export default function LoginPage() {
   return (
     <main className="space-y-6 pt-10">
       <header className="space-y-2">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <p className="text-[14px] font-semibold text-primary">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.auth.loginHeading}</h1>
-        <p className="text-[14px] text-[#A7B0BE]">{copy.auth.loginSubtitle}</p>
+        <p className="text-[14px] text-muted">{copy.auth.loginSubtitle}</p>
       </header>
 
       <Card>
@@ -69,7 +69,7 @@ export default function LoginPage() {
           {error ? <Alert variant="danger">{error}</Alert> : null}
 
           <label className="block space-y-1.5">
-            <span className="text-[14px] text-[#A7B0BE]">Email</span>
+            <span className="text-[14px] text-muted">Email</span>
             <input
               type="email"
               required
@@ -77,12 +77,12 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px] text-[#F5F7FA] focus:border-[#B8F34A] focus:outline-none"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px] text-foreground focus:border-primary focus:outline-none"
             />
           </label>
 
           <label className="block space-y-1.5">
-            <span className="text-[14px] text-[#A7B0BE]">Password</span>
+            <span className="text-[14px] text-muted">Password</span>
             <input
               type="password"
               required
@@ -90,7 +90,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px] text-[#F5F7FA] focus:border-[#B8F34A] focus:outline-none"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px] text-foreground focus:border-primary focus:outline-none"
             />
           </label>
 
@@ -100,14 +100,14 @@ export default function LoginPage() {
         </form>
       </Card>
 
-      <Card className="border-[#2C323D] space-y-2.5">
+      <Card className="border-border space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[14px] font-semibold text-[#F5F7FA]">Demo account (no sign-up needed)</p>
-          <span className="rounded bg-[#2C323D] px-2 py-0.5 text-[11px] font-bold uppercase text-[#B8F34A]">
+          <p className="text-[14px] font-semibold text-foreground">Demo account (no sign-up needed)</p>
+          <span className="rounded bg-surface-elevated px-2 py-0.5 text-[11px] font-bold uppercase text-primary">
             DEMO
           </span>
         </div>
-        <p className="text-[13px] text-[#A7B0BE]">
+        <p className="text-[13px] text-muted">
           Pre-loaded with sample Gym &amp; Home workout history, safe one-tap reset, and a 10 AI requests/min limit.
         </p>
         <Button
@@ -121,9 +121,9 @@ export default function LoginPage() {
         </Button>
       </Card>
 
-      <p className="text-center text-[14px] text-[#A7B0BE]">
+      <p className="text-center text-[14px] text-muted">
         New here?{" "}
-        <Link href="/register" className="text-[#B8F34A] font-medium underline">
+        <Link href="/register" className="text-primary font-medium underline">
           Create an account
         </Link>
       </p>

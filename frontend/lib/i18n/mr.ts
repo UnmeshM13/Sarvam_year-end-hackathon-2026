@@ -96,6 +96,9 @@ export const mrCopy: UiCopy = {
     saveChangesBtn: "बदल सेव्ह करा",
     signOutBtn: "साइन आउट",
     deleteAccountBtn: "खाते आणि डेटा हटवा",
+    appearance: "थीम",
+    darkMode: "डार्क",
+    lightMode: "लाइट",
   },
   onboarding: {
     heading: "जिम किंवा घर निवडा",

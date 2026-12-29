@@ -8,6 +8,10 @@ interface MicButtonProps {
   label?: string;
   languageCode?: string;
   disabled?: boolean;
+  variant?: "primary" | "secondary";
+  fullWidth?: boolean;
+  className?: string;
+  onStateChange?: (state: "idle" | "listening" | "processing") => void;
   onTranscript: (transcript: string) => void;
   onFallbackMessage?: (msg: string) => void;
 }
@@ -77,6 +81,10 @@ export function MicButton({
   label = "Speak",
   languageCode,
   disabled = false,
+  variant = "secondary",
+  fullWidth = false,
+  className = "",
+  onStateChange,
   onTranscript,
   onFallbackMessage,
 }: MicButtonProps) {
@@ -123,11 +131,13 @@ export function MicButton({
         });
 
         if (rawBlob.size === 0 || elapsedMs < 250) {
+          onStateChange?.("idle");
           onFallbackMessage?.("Recording was too short. Hold/speak for at least 1 second and try again.");
           return;
         }
 
         setBusy(true);
+        onStateChange?.("processing");
         try {
           const { file, filename } = await normalizeToUploadAudio(rawBlob);
           const form = new FormData();
@@ -155,11 +165,13 @@ export function MicButton({
           onFallbackMessage?.("Voice service unreachable. Please type instead.");
         } finally {
           setBusy(false);
+          onStateChange?.("idle");
         }
       };
 
       recorder.start();
       setRecording(true);
+      onStateChange?.("listening");
     } catch (err) {
       const name = err instanceof Error ? err.name : "";
       if (name === "NotFoundError") {
@@ -179,13 +191,25 @@ export function MicButton({
 
   return (
     <Button
-      variant={recording ? "danger" : "secondary"}
+      variant={recording ? "danger" : variant}
+      fullWidth={fullWidth}
+      className={className}
       disabled={disabled || busy}
       onClick={recording ? stopRecording : startRecording}
       aria-pressed={recording}
       aria-label={busy ? "Transcribing voice" : recording ? "Stop microphone recording" : label}
     >
-      {busy ? "Listening..." : recording ? "Stop Mic" : label}
+      {recording ? (
+        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="currentColor" aria-hidden="true">
+          <rect x="6" y="6" width="12" height="12" rx="2" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="9" y="3" width="6" height="11" rx="3" />
+          <path d="M5 10a7 7 0 0014 0M12 17v4M8 21h8" />
+        </svg>
+      )}
+      <span className="break-words">{busy ? "Listening..." : recording ? "Stop Mic" : label}</span>
     </Button>
   );
 }

@@ -1,24 +1,88 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0F1115;
-  --surface: #1A1E26;
-  --text: #F5F7FA;
-  --muted: #A7B0BE;
-  --primary: #B8F34A;
-  --danger: #FF6B6B;
-  --border: #2C323D;
+  color-scheme: dark;
+  --bg: #1F2937;
+  --bg-deep: #111827;
+  --surface: #2D3543;
+  --surface-elevated: #374151;
+  --text: #F9FAFB;
+  --muted: #E5E7EB;
+  --subtle: #CBD5E1;
+  --primary: #F97316;
+  --primary-hover: #FB923C;
+  --primary-soft: rgba(249, 115, 22, 0.16);
+  --on-primary: #0F172A;
+  --success: #22C55E;
+  --success-soft: rgba(34, 197, 94, 0.16);
+  --success-surface: #192413;
+  --on-success: #0F172A;
+  --warning: #F59E0B;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --danger: #EF4444;
+  --danger-solid: #DC2626;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --danger-surface: #2A1719;
+  --on-danger: #FFFFFF;
+  --border: #4B5563;
+  --border-strong: #6B7280;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F6F8;
+  --bg-deep: #E9EDF2;
+  --surface: #FFFFFF;
+  --surface-elevated: #F1F5F9;
+  --text: #12151B;
+  --muted: #4B5563;
+  --subtle: #4B5563;
+  --primary: #3F6212;
+  --primary-hover: #365314;
+  --primary-soft: rgba(63, 98, 18, 0.12);
+  --on-primary: #FFFFFF;
+  --success: #3F6212;
+  --success-soft: #ECF7D9;
+  --success-surface: #ECF7D9;
+  --on-success: #FFFFFF;
+  --warning: #8A5A00;
+  --warning-soft: rgba(138, 90, 0, 0.12);
+  --danger: #B91C1C;
+  --danger-solid: #B91C1C;
+  --danger-soft: #FDECEC;
+  --danger-surface: #FDECEC;
+  --on-danger: #FFFFFF;
+  --border: #D5D9E0;
+  --border-strong: #9CA3AF;
 }
 
 @theme inline {
   --color-background: var(--bg);
+  --color-bg-deep: var(--bg-deep);
   --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
   --color-foreground: var(--text);
   --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-surface: var(--success-surface);
+  --color-on-success: var(--on-success);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-surface: var(--danger-surface);
+  --color-on-danger: var(--on-danger);
   --color-border: var(--border);
-  --font-sans: var(--font-inter), var(--font-devanagari), system-ui, sans-serif;
+  --color-border-strong: var(--border-strong);
+  --font-sans: var(--font-barlow), var(--font-devanagari), system-ui, sans-serif;
+  --font-display: var(--font-barlow-condensed), var(--font-devanagari), system-ui, sans-serif;
 }
 
 * {
@@ -32,7 +96,15 @@ body {
   min-height: 100%;
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
 }
 
 button,
@@ -48,10 +120,17 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [role="button"]:focus-visible {
-  outline: 2px solid #B8F34A;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .tap-target {
   min-height: 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

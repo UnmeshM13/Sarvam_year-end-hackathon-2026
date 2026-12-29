@@ -96,6 +96,9 @@ export const taCopy: UiCopy = {
     saveChangesBtn: "மாற்றங்களை சேமி",
     signOutBtn: "வெளியேறு",
     deleteAccountBtn: "கணக்கை நீக்கு",
+    appearance: "தோற்றம்",
+    darkMode: "இருண்டது",
+    lightMode: "வெளிச்சம்",
   },
   onboarding: {
     heading: "ஜிம் அல்லது வீடு தேர்வு",

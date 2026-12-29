@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -39,6 +39,38 @@ export default function SettingsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("gb_theme_v1");
+      if (saved === "light") setTheme("light");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function applyTheme(next: "dark" | "light") {
+    setTheme(next);
+    try {
+      window.localStorage.setItem("gb_theme_v1", next);
+    } catch {
+      // ignore storage errors
+    }
+    if (typeof document !== "undefined") {
+      if (next === "light") {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.style.colorScheme = "light";
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+        document.documentElement.style.colorScheme = "dark";
+      }
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute("content", next === "light" ? "#F4F6F8" : "#1F2937");
+      }
+    }
+  }
 
   useEffect(() => {
     apiFetch<{ user: UserData }>("/api/me")
@@ -163,18 +195,18 @@ export default function SettingsPage() {
   return (
     <main className="space-y-4">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <p className="text-[14px] font-semibold text-primary">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.settings.heading}</h1>
-        {user ? <p className="text-[14px] text-[#A7B0BE]">{user.email}</p> : null}
+        {user ? <p className="text-[14px] text-muted">{user.email}</p> : null}
       </header>
 
       {message ? <Alert variant="success">{message}</Alert> : null}
       {error ? <Alert variant="danger">{error}</Alert> : null}
 
       {user?.isDemo ? (
-        <Card className="border-[#2C323D] space-y-2">
-          <p className="text-[14px] font-semibold text-[#B8F34A]">Demo account</p>
-          <p className="text-[13px] text-[#A7B0BE]">
+        <Card className="border-border space-y-2">
+          <p className="text-[14px] font-semibold text-primary">Demo account</p>
+          <p className="text-[13px] text-muted">
             Resets only this demo account back to default settings and sample Gym &amp; Home history. AI limit: 10 requests/min.
           </p>
           <Button
@@ -204,12 +236,32 @@ export default function SettingsPage() {
       ) : null}
 
       <Card className="space-y-3">
+        <p className="text-[16px] font-semibold">{copy.settings.appearance}</p>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label={copy.settings.appearance}>
+          <Button
+            variant={theme === "dark" ? "primary" : "secondary"}
+            aria-pressed={theme === "dark"}
+            onClick={() => applyTheme("dark")}
+          >
+            {copy.settings.darkMode}
+          </Button>
+          <Button
+            variant={theme === "light" ? "primary" : "secondary"}
+            aria-pressed={theme === "light"}
+            onClick={() => applyTheme("light")}
+          >
+            {copy.settings.lightMode}
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="space-y-3">
         <label className="block space-y-1.5">
-          <span className="text-[14px] text-[#A7B0BE]">Goal</span>
+          <span className="text-[14px] text-muted">Goal</span>
           <select
             value={goal}
             onChange={(e) => setGoal(e.target.value)}
-            className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+            className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
           >
             <option value="fat_loss">Lose fat</option>
             <option value="recomposition">Recomposition</option>
@@ -221,11 +273,11 @@ export default function SettingsPage() {
         </label>
 
         <label className="block space-y-1.5">
-          <span className="text-[14px] text-[#A7B0BE]">Language</span>
+          <span className="text-[14px] text-muted">Language</span>
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+            className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
           >
             {LANGUAGE_OPTIONS.map((opt) => (
               <option key={opt.code} value={opt.code}>
@@ -235,18 +287,18 @@ export default function SettingsPage() {
             ))}
           </select>
           {!getLanguageOption(language).voiceSafetyVerified ? (
-            <span className="block text-[12px] text-[#A7B0BE]">
+            <span className="block text-[12px] text-muted">
               Voice safety is unavailable in this language yet — a visible Stop button is shown during workouts.
             </span>
           ) : null}
         </label>
 
         <label className="block space-y-1.5">
-          <span className="text-[14px] text-[#A7B0BE]">Diet preference</span>
+          <span className="text-[14px] text-muted">Diet preference</span>
           <select
             value={dietPref}
             onChange={(e) => setDietPref(e.target.value)}
-            className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+            className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
           >
             <option value="any">No preference</option>
             <option value="veg">Vegetarian</option>
@@ -256,23 +308,23 @@ export default function SettingsPage() {
           </select>
         </label>
 
-        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3">
+        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3">
           <span className="text-[14px]">Beginner mode</span>
           <input
             type="checkbox"
             checked={beginnerMode}
             onChange={(e) => setBeginnerMode(e.target.checked)}
-            className="h-5 w-5 accent-[#B8F34A]"
+            className="h-5 w-5 accent-primary"
           />
         </label>
 
-        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3">
+        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3">
           <span className="text-[14px]">Hide calorie numbers</span>
           <input
             type="checkbox"
             checked={hideCalories}
             onChange={(e) => setHideCalories(e.target.checked)}
-            className="h-5 w-5 accent-[#B8F34A]"
+            className="h-5 w-5 accent-primary"
           />
         </label>
       </Card>
@@ -307,8 +359,8 @@ export default function SettingsPage() {
                 onClick={() => toggleEq(opt.id, "gym")}
                 className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] font-medium ${
                   active
-                    ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                    : "border-[#2C323D] bg-[#0F1115] text-[#F5F7FA]"
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-border bg-bg-deep text-foreground"
                 }`}
               >
                 {opt.label}
@@ -324,7 +376,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setHomeEquipment(["bodyweight"])}
-            className="text-[12px] text-[#B8F34A] underline"
+            className="text-[12px] text-primary underline"
           >
             {copy.settings.nothingBodyweight}
           </button>
@@ -339,8 +391,8 @@ export default function SettingsPage() {
                 onClick={() => toggleEq(opt.id, "home")}
                 className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] font-medium ${
                   active
-                    ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                    : "border-[#2C323D] bg-[#0F1115] text-[#F5F7FA]"
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-border bg-bg-deep text-foreground"
                 }`}
               >
                 {opt.label}
@@ -352,7 +404,7 @@ export default function SettingsPage() {
 
       <Card className="space-y-3">
         <p className="text-[16px] font-semibold">Workout schedule &amp; consistency</p>
-        <p className="text-[12px] text-[#A7B0BE]">
+        <p className="text-[12px] text-muted">
           Pick your workout days. Unselected days are planned rest days and will never break your streak.
         </p>
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
@@ -373,8 +425,8 @@ export default function SettingsPage() {
                 onClick={() => toggleWorkoutDay(d.id)}
                 className={`min-h-[48px] rounded-[12px] border text-[14px] font-semibold ${
                   active
-                    ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                    : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+                    ? "border-primary bg-primary text-on-primary"
+                    : "border-border bg-bg-deep text-muted"
                 }`}
               >
                 {d.label}
@@ -384,20 +436,20 @@ export default function SettingsPage() {
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block space-y-1">
-            <span className="text-[13px] text-[#A7B0BE]">Preferred time</span>
+            <span className="text-[13px] text-muted">Preferred time</span>
             <input
               type="time"
               value={preferredTime}
               onChange={(e) => setPreferredTime(e.target.value)}
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
             />
           </label>
           <label className="block space-y-1">
-            <span className="text-[13px] text-[#A7B0BE]">Time zone</span>
+            <span className="text-[13px] text-muted">Time zone</span>
             <select
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[15px]"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[15px]"
             >
               {Array.from(
                 new Set([
@@ -422,7 +474,7 @@ export default function SettingsPage() {
       <Card className="space-y-3">
         <p className="text-[16px] font-semibold">Missed-workout reminders</p>
 
-        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3">
+        <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3">
           <span className="text-[14px]">In-app missed-workout reminders</span>
           <input
             type="checkbox"
@@ -435,16 +487,16 @@ export default function SettingsPage() {
                 body: JSON.stringify({ inAppRemindersEnabled: next }),
               }).catch(() => {});
             }}
-            className="h-5 w-5 accent-[#B8F34A]"
+            className="h-5 w-5 accent-primary"
           />
         </label>
 
         <div
           aria-disabled="true"
-          className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115]/60 px-3 py-2 opacity-50 pointer-events-none select-none cursor-not-allowed"
+          className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-border bg-bg-deep/60 px-3 py-2 opacity-50 pointer-events-none select-none cursor-not-allowed"
         >
           <div>
-            <span className="block text-[14px] text-[#A7B0BE]">
+            <span className="block text-[14px] text-muted">
               Phone call reminders: coming soon in a paid plan.
             </span>
           </div>
@@ -462,7 +514,7 @@ export default function SettingsPage() {
 
       <Card className="space-y-3">
         <p className="text-[16px] font-semibold">Physio note upload (Document AI)</p>
-        <p className="text-[12px] text-[#A7B0BE]">
+        <p className="text-[12px] text-muted">
           Files are processed in memory and never stored. Only movements you confirm are added as restrictions in the workout planner.
         </p>
         <label className="flex items-start gap-2.5 text-[13px]">
@@ -470,11 +522,11 @@ export default function SettingsPage() {
             type="checkbox"
             checked={physioConsent}
             onChange={(e) => setPhysioConsent(e.target.checked)}
-            className="mt-0.5 h-5 w-5 accent-[#B8F34A]"
+            className="mt-0.5 h-5 w-5 accent-primary"
           />
           <span>I consent to sending this file to Sarvam Document AI to extract movements to avoid (not stored).</span>
         </label>
-        <label className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-[12px] border border-dashed border-[#B8F34A] bg-[#0F1115] px-3 text-[13px] font-semibold text-[#B8F34A]">
+        <label className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] border border-dashed border-primary bg-bg-deep px-3 text-[13px] font-semibold text-primary">
           {physioBusy ? "Reading document..." : "Upload PDF or Photo"}
           <input
             type="file"
@@ -511,10 +563,10 @@ export default function SettingsPage() {
             }}
           />
         </label>
-        {physioNote ? <p className="text-[12px] text-[#A7B0BE]">{physioNote}</p> : null}
+        {physioNote ? <p className="text-[12px] text-muted">{physioNote}</p> : null}
         {physioCandidates.length > 0 ? (
-          <div className="space-y-2 rounded-[10px] border border-[#2C323D] bg-[#0F1115] p-3">
-            <p className="text-[12px] font-semibold text-[#F5F7FA]">Confirm extracted restrictions:</p>
+          <div className="space-y-2 rounded-[12px] border border-border bg-bg-deep p-3">
+            <p className="text-[12px] font-semibold text-foreground">Confirm extracted restrictions:</p>
             {physioCandidates.map((c, idx) => (
               <input
                 key={idx}
@@ -525,7 +577,7 @@ export default function SettingsPage() {
                     prev.map((x, i) => (i === idx ? { ...x, movementToAvoid: e.target.value } : x))
                   )
                 }
-                className="w-full min-h-[40px] rounded-[8px] border border-[#2C323D] bg-[#1A1E26] px-2 text-[13px]"
+                className="w-full min-h-[48px] rounded-[8px] border border-border bg-surface px-2 text-[13px]"
               />
             ))}
             <Button
@@ -552,7 +604,7 @@ export default function SettingsPage() {
             {physioSaved.map((r) => (
               <li
                 key={r.id}
-                className="flex items-center justify-between gap-2 rounded-[8px] border border-[#2C323D] bg-[#0F1115] px-2.5 py-1.5"
+                className="flex items-center justify-between gap-2 rounded-[8px] border border-border bg-bg-deep px-2.5 py-1.5"
               >
                 <span>
                   Avoid: {r.movementToAvoid}
@@ -560,7 +612,7 @@ export default function SettingsPage() {
                 </span>
                 <button
                   type="button"
-                  className="text-[11px] text-[#FF6B6B] underline"
+                  className="text-[11px] text-danger underline"
                   onClick={async () => {
                     const res = await apiFetch<{
                       restrictions: { id: string; area: string | null; movementToAvoid: string }[];

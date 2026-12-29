@@ -544,7 +544,7 @@ export default function ScanPage() {
   return (
     <main className="space-y-4">
       <header className="pt-2 space-y-1">
-        <p className="text-[14px] font-semibold text-[#B8F34A]">{copy.appName}</p>
+        <p className="text-[14px] font-semibold text-primary">{copy.appName}</p>
         <h1 className="text-[28px] font-bold">{copy.scan.heading}</h1>
       </header>
 
@@ -573,10 +573,10 @@ export default function ScanPage() {
 
           <Card className="space-y-3">
             <p className="text-[16px] font-semibold">Take or upload an equipment photo</p>
-            <p className="text-[13px] text-[#A7B0BE]">
+            <p className="text-[13px] text-muted">
               Photos are analyzed in memory and never stored.
             </p>
-            <label className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] border border-dashed border-[#B8F34A] bg-[#0F1115] px-4 py-3 text-[15px] font-semibold text-[#B8F34A]">
+            <label className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[12px] border border-dashed border-primary bg-bg-deep px-4 py-3 text-[15px] font-semibold text-primary">
               {scanBusy ? "Analyzing photo..." : "Choose / Capture Photo"}
               <input
                 type="file"
@@ -590,7 +590,7 @@ export default function ScanPage() {
             {scanNote ? <Alert variant="info">{scanNote}</Alert> : null}
             {scanItems && scanItems.length > 0 ? (
               <div className="space-y-2 pt-1">
-                <p className="text-[13px] font-semibold text-[#F5F7FA]">
+                <p className="text-[13px] font-semibold text-foreground">
                   Confirm detected equipment:
                 </p>
                 {scanItems.map((item, idx) => {
@@ -598,7 +598,7 @@ export default function ScanPage() {
                   return (
                     <label
                       key={`${item.equipment}-${idx}`}
-                      className="flex items-center justify-between rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 py-2 text-[14px] min-h-[48px]"
+                      className="flex items-center justify-between rounded-[12px] border border-border bg-bg-deep px-3 py-2 text-[14px] min-h-[48px]"
                     >
                       <span className="flex items-center gap-2">
                         {item.supported ? (
@@ -606,19 +606,19 @@ export default function ScanPage() {
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleDetectedConfirm(item.equipment)}
-                            className="h-5 w-5 accent-[#B8F34A]"
+                            className="h-5 w-5 accent-primary"
                           />
                         ) : null}
                         <span>
                           {item.label}{" "}
                           {!item.supported ? (
-                            <span className="text-[#FF6B6B]">(unsupported)</span>
+                            <span className="text-danger">(unsupported)</span>
                           ) : item.lowConfidence ? (
-                            <span className="text-[#A7B0BE]">(low confidence)</span>
+                            <span className="text-muted">(low confidence)</span>
                           ) : null}
                         </span>
                       </span>
-                      <span className="font-semibold text-[#B8F34A] tabular-nums">
+                      <span className="font-semibold text-primary tabular-nums">
                         {Math.round(item.confidence * 100)}%
                       </span>
                     </label>
@@ -647,8 +647,8 @@ export default function ScanPage() {
                   onClick={() => setGearTarget("gym")}
                   className={`rounded-[8px] px-2.5 py-1 text-[12px] font-semibold ${
                     gearTarget === "gym"
-                      ? "bg-[#B8F34A] text-[#0F1115]"
-                      : "bg-[#0F1115] text-[#A7B0BE] border border-[#2C323D]"
+                      ? "bg-primary text-on-primary"
+                      : "bg-bg-deep text-muted border border-border"
                   }`}
                 >
                   Gym
@@ -658,8 +658,8 @@ export default function ScanPage() {
                   onClick={() => setGearTarget("home")}
                   className={`rounded-[8px] px-2.5 py-1 text-[12px] font-semibold ${
                     gearTarget === "home"
-                      ? "bg-[#B8F34A] text-[#0F1115]"
-                      : "bg-[#0F1115] text-[#A7B0BE] border border-[#2C323D]"
+                      ? "bg-primary text-on-primary"
+                      : "bg-bg-deep text-muted border border-border"
                   }`}
                 >
                   Home
@@ -676,8 +676,8 @@ export default function ScanPage() {
                     onClick={() => toggleEquipment(opt.id)}
                     className={`min-h-[48px] rounded-[12px] border px-3 text-[14px] font-medium ${
                       active
-                        ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                        : "border-[#2C323D] bg-[#0F1115] text-[#F5F7FA]"
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-border bg-bg-deep text-foreground"
                     }`}
                   >
                     {opt.label}
@@ -694,16 +694,16 @@ export default function ScanPage() {
         <div className="space-y-4">
           <Card className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="exercise-select" className="text-[14px] font-semibold text-[#A7B0BE]">
+              <label htmlFor="exercise-select" className="text-[14px] font-semibold text-muted">
                 Exercise (planned default)
               </label>
               <span
                 className={`rounded px-2 py-0.5 text-[11px] font-bold uppercase ${
                   selectedEntry.trackingMode === "auto_count"
-                    ? "bg-[#B8F34A] text-[#0F1115]"
+                    ? "bg-primary text-on-primary"
                     : selectedEntry.trackingMode === "timed_hold"
-                      ? "bg-[#F5F7FA] text-[#0F1115]"
-                      : "bg-[#2C323D] text-[#A7B0BE]"
+                      ? "bg-foreground text-on-primary"
+                      : "bg-surface-elevated text-muted"
                 }`}
               >
                 {TRACKING_MODE_LABEL[selectedEntry.trackingMode]}
@@ -713,7 +713,7 @@ export default function ScanPage() {
               id="exercise-select"
               value={selectedEntry.slug}
               onChange={(e) => selectExercise(e.target.value)}
-              className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[15px] text-[#F5F7FA]"
+              className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[15px] text-foreground"
             >
               {EXERCISE_TRACKING_LIST.map((ex) => (
                 <option key={ex.slug} value={ex.slug}>
@@ -721,12 +721,12 @@ export default function ScanPage() {
                 </option>
               ))}
             </select>
-            <p className="text-[12px] text-[#A7B0BE]">{activeConfig.cameraTip}</p>
+            <p className="text-[12px] text-muted">{activeConfig.cameraTip}</p>
           </Card>
 
-          <Card className="space-y-1.5 bg-[#141820]">
-            <p className="text-[13px] font-semibold text-[#F5F7FA]">Camera setup tips</p>
-            <ul className="list-disc pl-5 text-[12px] text-[#A7B0BE] space-y-1">
+          <Card className="space-y-1.5 bg-surface">
+            <p className="text-[13px] font-semibold text-foreground">Camera setup tips</p>
+            <ul className="list-disc pl-5 text-[12px] text-muted space-y-1">
               <li>Prop phone 2–2.5 m away at hip or chest height so your whole body fits head-to-toe.</li>
               <li>Face a bright light source; avoid standing in front of a bright window.</li>
               <li>Use a side view for squats, hinges, push-ups, and planks; front view for curls and raises.</li>
@@ -753,7 +753,7 @@ export default function ScanPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span>{savedMsg}</span>
                 {savedUndo ? (
-                  <Button variant="secondary" className="min-h-[40px] px-3 py-1.5 text-[13px]" onClick={handleUndoSavedSet}>
+                  <Button variant="secondary" className="min-h-[48px] px-3 py-1.5 text-[13px]" onClick={handleUndoSavedSet}>
                     Undo
                   </Button>
                 ) : null}
@@ -761,14 +761,14 @@ export default function ScanPage() {
                   <div className="flex gap-2">
                     <Button
                       variant="primary"
-                      className="min-h-[40px] px-3 py-1.5 text-[13px]"
+                      className="min-h-[48px] px-3 py-1.5 text-[13px]"
                       onClick={() => performCameraSetSave(failedAutoSet.repsOrSeconds, { retryPayload: failedAutoSet })}
                     >
                       Retry Save
                     </Button>
                     <Button
                       variant="secondary"
-                      className="min-h-[40px] px-3 py-1.5 text-[13px]"
+                      className="min-h-[48px] px-3 py-1.5 text-[13px]"
                       onClick={() => {
                         setFailedAutoSet(null);
                         setSavedMsg(null);
@@ -790,24 +790,24 @@ export default function ScanPage() {
               </Alert>
               <div className="grid grid-cols-2 gap-2">
                 <label className="space-y-1">
-                  <span className="text-[12px] text-[#A7B0BE]">Weight (kg)</span>
+                  <span className="text-[12px] text-muted">Weight (kg)</span>
                   <input
                     type="number"
                     min="0"
                     step="0.5"
                     value={manualWeight}
                     onChange={(e) => setManualWeight(e.target.value)}
-                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                    className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[12px] text-[#A7B0BE]">Reps</span>
+                  <span className="text-[12px] text-muted">Reps</span>
                   <input
                     type="number"
                     min="1"
                     value={manualReps}
                     onChange={(e) => setManualReps(e.target.value)}
-                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                    className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
                   />
                 </label>
               </div>
@@ -819,22 +819,22 @@ export default function ScanPage() {
             <Card className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[13px] text-[#A7B0BE]">
+                  <p className="text-[13px] text-muted">
                     {selectedEntry.trackingMode === "timed_hold"
                       ? "Hold time (seconds)"
                       : "Full reps counted"}
                   </p>
-                  <p className="text-[40px] font-bold leading-none tabular-nums text-[#B8F34A]">
+                  <p className="text-[40px] font-bold leading-none tabular-nums text-primary">
                     {selectedEntry.trackingMode === "timed_hold"
                       ? `${engineState.holdSeconds.toFixed(1)}s`
                       : engineState.count}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[12px] uppercase font-bold text-[#F5F7FA]">
+                  <p className="text-[12px] uppercase font-bold text-foreground">
                     Phase: {engineState.phase}
                   </p>
-                  <p className="text-[13px] text-[#A7B0BE] tabular-nums">
+                  <p className="text-[13px] text-muted tabular-nums">
                     Angle: {engineState.lastAngle !== null ? `${engineState.lastAngle}°` : "—"}
                     {engineState.torsoAngle !== null ? ` · Torso: ${engineState.torsoAngle}°` : ""}
                   </p>
@@ -849,29 +849,29 @@ export default function ScanPage() {
                   <div
                     className={`rounded-[12px] border p-3 flex items-start justify-between gap-2 ${
                       isUnknown
-                        ? "border-[#2C323D] bg-[#0F1115]"
+                        ? "border-border bg-bg-deep"
                         : engineState.cue.severity === "warn"
-                          ? "border-[#FF6B6B] bg-[#2A1719]"
-                          : "border-[#B8F34A]/60 bg-[#192413]"
+                          ? "border-danger bg-danger-soft"
+                          : "border-success/60 bg-success-soft"
                     }`}
                   >
                     <div className="space-y-0.5">
-                      <p className="text-[12px] font-bold uppercase text-[#F5F7FA]">
+                      <p className="text-[12px] font-bold uppercase text-foreground">
                         {isUnknown
                           ? "UNABLE TO ASSESS"
                           : engineState.cue.severity === "warn"
                             ? "POSTURE FIX"
                             : "POSTURE OK"}
                       </p>
-                      <p className="text-[14px] font-medium text-[#F5F7FA]">
+                      <p className="text-[14px] font-medium text-foreground">
                         {resolvedCue.displayText}
                       </p>
                       {!resolvedCue.hasReviewedTranslation && !isUnknown ? (
-                        <p className="text-[11px] text-[#A7B0BE]">
+                        <p className="text-[11px] text-muted">
                           No reviewed translation for this language — showing English text (audio muted).
                         </p>
                       ) : !getLanguageOption(userLanguage).bulbulSupported ? (
-                        <p className="text-[11px] text-[#A7B0BE]">
+                        <p className="text-[11px] text-muted">
                           {getReviewedSafetyCopy(userLanguage).textOnlyTts}
                         </p>
                       ) : null}
@@ -880,16 +880,16 @@ export default function ScanPage() {
                       <button
                         type="button"
                         onClick={() => setVoiceCoach((v) => !v)}
-                        className={`shrink-0 rounded-[10px] border px-2.5 py-2 text-[12px] font-semibold min-h-[40px] ${
+                        className={`shrink-0 rounded-[12px] border px-2.5 py-2 text-[12px] font-semibold min-h-[48px] ${
                           voiceCoach
-                            ? "border-[#B8F34A] bg-[#B8F34A] text-[#0F1115]"
-                            : "border-[#2C323D] bg-[#0F1115] text-[#A7B0BE]"
+                            ? "border-primary bg-primary text-on-primary"
+                            : "border-border bg-bg-deep text-muted"
                         }`}
                       >
                         {voiceCoach ? "Voice ON" : "Voice OFF"}
                       </button>
                     ) : (
-                      <span className="shrink-0 rounded-[10px] border border-[#2C323D] bg-[#0F1115] px-2.5 py-2 text-[12px] font-semibold text-[#A7B0BE]">
+                      <span className="shrink-0 rounded-[12px] border border-border bg-bg-deep px-2.5 py-2 text-[12px] font-semibold text-muted">
                         Text only
                       </span>
                     )}
@@ -899,7 +899,7 @@ export default function ScanPage() {
 
               {selectedEntry.isWeighted ? (
                 <label className="block space-y-1">
-                  <span className="text-[12px] text-[#A7B0BE]">
+                  <span className="text-[12px] text-muted">
                     Weight (kg) — required for {selectedEntry.name}
                   </span>
                   <input
@@ -909,7 +909,7 @@ export default function ScanPage() {
                     placeholder="Enter weight in kg (e.g. 12.5)"
                     value={manualWeight}
                     onChange={(e) => setManualWeight(e.target.value)}
-                    className="w-full min-h-[48px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[16px]"
+                    className="w-full min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[16px]"
                   />
                 </label>
               ) : null}
@@ -918,7 +918,7 @@ export default function ScanPage() {
                 <Alert variant="warning">{engineState.warning}</Alert>
               ) : null}
 
-              <div className="relative overflow-hidden rounded-[12px] border border-[#2C323D] bg-[#0F1115]">
+              <div className="relative overflow-hidden rounded-[12px] border border-border bg-bg-deep">
                 <video
                   ref={videoRef}
                   playsInline
@@ -930,7 +930,7 @@ export default function ScanPage() {
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain"
                 />
                 {!cameraActive ? (
-                  <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-[#A7B0BE]">
+                  <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-muted">
                     Camera is off. Tap Start Camera below. Video stays on your device.
                   </div>
                 ) : null}
@@ -969,17 +969,17 @@ export default function ScanPage() {
                 </Button>
               )}
 
-              <label className="flex items-center justify-between min-h-[44px] rounded-[12px] border border-[#2C323D] bg-[#0F1115] px-3 text-[13px]">
-                <span className="text-[#A7B0BE]">Suggest exercise switch (asks first)</span>
+              <label className="flex items-center justify-between min-h-[48px] rounded-[12px] border border-border bg-bg-deep px-3 text-[13px]">
+                <span className="text-muted">Suggest exercise switch (asks first)</span>
                 <input
                   type="checkbox"
                   checked={autoDetect}
                   onChange={(e) => setAutoDetect(e.target.checked)}
-                  className="h-5 w-5 accent-[#B8F34A]"
+                  className="h-5 w-5 accent-primary"
                 />
               </label>
 
-              <p className="text-[12px] text-[#A7B0BE]">
+              <p className="text-[12px] text-muted">
                 Auto-save rule: reps auto-save 3.5s after you step out of frame (or on Stop Camera). Timed holds (≥2s) auto-save 3s after ending the hold (or on Stop Camera). Video stays on your device.
               </p>
             </Card>
