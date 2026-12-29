@@ -9,6 +9,7 @@ const User = require("../src/models/User");
 const Workout = require("../src/models/Workout");
 const SetLog = require("../src/models/SetLog");
 const ReminderLog = require("../src/models/ReminderLog");
+const Feedback = require("../src/models/Feedback");
 const { getEditWindowStatus, getLocalDateParts } = require("../src/services/consistencyService");
 
 function makeValidEnv() {
@@ -122,6 +123,7 @@ test("Phase 3 API: manual workout, locked day 403, future 400, 48h offline sync,
     setLogFindOneAndDelete: SetLog.findOneAndDelete,
     setLogDeleteMany: SetLog.deleteMany,
     remDeleteMany: ReminderLog.deleteMany,
+    feedbackDeleteMany: Feedback.deleteMany,
   };
 
   const users = [];
@@ -242,6 +244,7 @@ test("Phase 3 API: manual workout, locked day 403, future 400, 48h offline sync,
     }
   };
   ReminderLog.deleteMany = async () => {};
+  Feedback.deleteMany = async () => {};
 
   async function reqJson(pathname, { method = "GET", body, cookie } = {}) {
     const headers = { "Content-Type": "application/json" };
@@ -438,6 +441,7 @@ test("Phase 3 API: manual workout, locked day 403, future 400, 48h offline sync,
       deleteMany: orig.setLogDeleteMany,
     });
     ReminderLog.deleteMany = orig.remDeleteMany;
+    Feedback.deleteMany = orig.feedbackDeleteMany;
     server.close();
   }
 });

@@ -3,6 +3,7 @@ const User = require("../models/User");
 const Workout = require("../models/Workout");
 const SetLog = require("../models/SetLog");
 const ReminderLog = require("../models/ReminderLog");
+const Feedback = require("../models/Feedback");
 const { signToken, setAuthCookie, clearAuthCookie } = require("../middleware/auth");
 const { hashPassword, comparePasswords } = require("../utils/passwordValidator");
 const { ALL_PROFILE_LANGUAGE_CODES } = require("../utils/language");
@@ -236,6 +237,7 @@ async function deleteMe(req, res, next) {
     await SetLog.deleteMany({ userId: req.user.id });
     await Workout.deleteMany({ userId: req.user.id });
     await ReminderLog.deleteMany({ userId: req.user.id });
+    await Feedback.deleteMany({ userId: req.user.id });
     await User.findByIdAndDelete(req.user.id);
     clearAuthCookie(res);
     return res.status(200).json({ ok: true });

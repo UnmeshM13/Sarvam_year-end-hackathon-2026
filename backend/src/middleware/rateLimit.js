@@ -29,8 +29,17 @@ const demoResetLimiter = rateLimit({
   message: { error: "Demo reset limit reached. Please wait a few minutes before resetting again." },
 });
 
+const feedbackLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many feedback submissions. Please try again later." },
+});
+
 module.exports = {
   authLimiter,
   aiLimiter,
   demoResetLimiter,
+  feedbackLimiter,
 };

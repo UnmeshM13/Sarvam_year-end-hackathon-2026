@@ -1,7 +1,7 @@
 const express = require("express");
 const multer = require("multer");
 const { requireAuth, requireRole, requireAdult } = require("../middleware/auth");
-const { authLimiter, aiLimiter, demoResetLimiter } = require("../middleware/rateLimit");
+const { authLimiter, aiLimiter, demoResetLimiter, feedbackLimiter } = require("../middleware/rateLimit");
 const { checkDbHealth } = require("../config/db");
 const authController = require("../controllers/authController");
 const exerciseController = require("../controllers/exerciseController");
@@ -17,6 +17,7 @@ const reminderController = require("../controllers/reminderController");
 const journalController = require("../controllers/journalController");
 const physioController = require("../controllers/physioController");
 const checkinController = require("../controllers/checkinController");
+const feedbackController = require("../controllers/feedbackController");
 
 const router = express.Router();
 
@@ -171,5 +172,8 @@ router.delete("/physio/restrictions/:id", requireAuth, requireRole("user", "admi
 router.get("/checkin/status", requireAuth, requireRole("user", "admin"), requireAdult, checkinController.getCheckinStatus);
 router.put("/checkin/opt-in", requireAuth, requireRole("user", "admin"), requireAdult, checkinController.updateCheckinOptIn);
 router.post("/checkin/weekly", requireAuth, requireRole("user", "admin"), requireAdult, aiLimiter, checkinController.runWeeklyCheckin);
+
+// Beta feedback (write-only; no endpoint exposes feedback to users)
+router.post("/feedback", requireAuth, requireRole("user", "admin"), feedbackLimiter, feedbackController.submitFeedback);
 
 module.exports = router;
