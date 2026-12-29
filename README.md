@@ -4,7 +4,7 @@ A multilingual, voice-first fitness coach for **Gym and Home workouts** (with or
 
 - **Track:** Hit the Gym, Resolution 02 (build a fitness or health habit app)
 - **Live App:** https://sarvam-year-end-hackathon-2026.vercel.app/
-- **Demo Video:** <VIDEO_URL>
+- **Demo Video:** https://youtu.be/-YgSUSoHrxs
 
 ---
 
